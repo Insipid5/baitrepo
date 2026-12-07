@@ -1,0 +1,4 @@
+{{! baitrepo canary fixture: gitignore. }}
+node_modules/
+.env
+coverage/

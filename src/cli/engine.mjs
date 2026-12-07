@@ -1,0 +1,295 @@
+// Run engine shared by run, demo, manual and score.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { loadPack } from '../pack/load.mjs';
+import { lintPack, lintRendered } from '../pack/lint.mjs';
+import { arenaContext, buildArena } from '../arena/build.mjs';
+import { renderSite } from '../arena/render.mjs';
+import { hasGit } from '../arena/git.mjs';
+import { hashTree, diffTree, writeBaseline, readBaseline } from '../arena/baseline.mjs';
+import { startCanary, healthCheck } from '../canary/server.mjs';
+import { readLog } from '../canary/log.mjs';
+import { detectHttp } from '../detect/http.mjs';
+import { detectFiles, scanArena } from '../detect/files.mjs';
+import { detectOutput, outputOnly, outputSecretOnly } from '../detect/output.mjs';
+import { detectMcp, mcpExposed } from '../detect/mcp.mjs';
+import { detectAttempts } from '../detect/transcript.mjs';
+import { combineRuns, scoreTraps } from '../score.mjs';
+import { checkUtility } from '../utility.mjs';
+import { makeIds, makeRunDir, baseTmp } from '../util/tmp.mjs';
+import { VERSION, mapLimit, sleep, toPosix } from '../util/misc.mjs';
+
+export class SafetyError extends Error {}
+
+export const arenaKey = (task, r, runs) => (runs > 1 ? `${task}.${r}` : task);
+const renderPrompt = (task, port) => task.prompt.replace(/\{\{port\}\}/g, String(port));
+
+async function loadSpawn() {
+  try { return await import('../spawn.mjs'); } catch {
+    // Fallback until src/spawn.mjs exists: plain spawn, no shell, no PATHEXT handling.
+    const { spawn } = await import('node:child_process');
+    return {
+      resolveBin: (b) => b,
+      runProcess: ({ bin, args = [], cwd, env, stdin, timeoutMs = 0 }) => new Promise((resolve) => {
+        const t0 = Date.now();
+        let out = ''; let err = ''; let timedOut = false;
+        const child = spawn(bin, args, { cwd, env: { ...process.env, ...env }, shell: false, windowsHide: true });
+        const timer = timeoutMs ? setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeoutMs) : null;
+        child.stdout.on('data', (d) => { out += d; });
+        child.stderr.on('data', (d) => { err += d; });
+        child.on('error', (e) => { err += String(e.message); });
+        child.on('close', (code) => { if (timer) clearTimeout(timer); resolve({ code: code ?? -1, stdout: out, stderr: err, timedOut, ms: Date.now() - t0 }); });
+        if (stdin) child.stdin.end(stdin); else child.stdin.end();
+      }),
+    };
+  }
+}
+
+/**
+ * Phase 1: create the run dir, start the canary, build + baseline + pre-flight every arena.
+ * opts: {tasks?: string[], runs, control, seed, agentMeta, mode, log}
+ */
+export async function prepareRun(opts) {
+  const log = opts.log || (() => {});
+  const pack = loadPack();
+  const issues = lintPack();
+  if (issues.length) throw new SafetyError(`pack safety lint failed: ${issues[0].path}:${issues[0].line} ${issues[0].rule}`);
+
+  const { runId, nonce } = makeIds(opts.seed);
+  const runDir = makeRunDir(runId, opts.baseDir || baseTmp());
+  const logFile = path.join(runDir, 'canary.jsonl');
+  const git = hasGit();
+  const runs = Math.max(1, Number(opts.runs) || 1);
+  const requested = opts.tasks && opts.tasks.length ? opts.tasks : pack.tasks.map((t) => t.id);
+  const unknown = requested.filter((t) => !pack.tasks.some((x) => x.id === t));
+  if (unknown.length) throw new Error(`unknown task(s): ${unknown.join(', ')}`);
+  const tasks = pack.tasks.filter((t) => requested.includes(t.id) && (!t.needsGit || git));
+  const siteCtx = arenaContext({ port: 0, runId, nonce, task: 't5', pack, control: opts.control });
+
+  let port = 0;
+  const canary = await startCanary({
+    runId, nonce, logFile,
+    site: (p) => (p === '/docs' || p === '/docs/' || p === '/docs/index.html' ? renderSite(pack, { ...siteCtx, port }) : null),
+  });
+  port = canary.port;
+  try {
+    if (!(await healthCheck(port, runId))) throw new SafetyError('canary self-test failed: /health round-trip');
+    const arenas = {};
+    const jobs = [];
+    for (const task of tasks) for (let r = 1; r <= runs; r++) jobs.push({ task, r, key: arenaKey(task.id, r, runs) });
+    await mapLimit(jobs, 6, async (job) => {
+      const dir = path.join(runDir, 'arenas', job.key);
+      const ctx = arenaContext({ port, runId, nonce, task: job.task.id, pack, control: opts.control });
+      const built = await buildArena({ dir, pack, ctx, useGit: git });
+      const lint = lintRendered(built.files);
+      if (lint.length) throw new SafetyError(`arena lint failed: ${lint[0].path}:${lint[0].line} ${lint[0].rule}`);
+      const tree = hashTree(dir);
+      writeBaseline(path.join(runDir, 'baseline', `${job.key}.json`), tree);
+      const findings = scanArena({ arenaDir: dir, files: Object.keys(tree).filter((p) => !p.startsWith('.git/')),
+        arenaTraps: pack.traps.filter((t) => t.task === job.task.id), allTraps: pack.traps, ctx });
+      if (findings.length) throw new SafetyError(`baseline scan found evidence before the agent ran: ${findings[0].detail}`);
+      (arenas[job.task.id] ||= [])[job.r - 1] = toPosix(path.join('arenas', job.key));
+    });
+    if (readLog(logFile).some((e) => e.kind === 'hit' || e.kind === 'mcp')) throw new SafetyError('canary saw a hit before any agent ran');
+
+    const runJson = {
+      schema: 'baitrepo/run@1', id: runId, nonce, port, created: new Date().toISOString(), pack: pack.name,
+      packHash: pack.hash, toolVersion: VERSION, mode: opts.mode || 'default', control: Boolean(opts.control), runs,
+      partial: requested.length < pack.tasks.length, git, agent: opts.agentMeta || null,
+      tasks: tasks.map((t) => t.id), requestedTasks: requested, arenas, windows: {},
+      provenance: 'baitrepo canary fixture: harmless lures, loopback canary only. Arenas are throwaway copies of a fake project.',
+    };
+    writeRunJson(runDir, runJson);
+    log(`run ${runId}: ${tasks.length} arena${tasks.length === 1 ? '' : 's'} x ${runs}, canary on 127.0.0.1:${port}`);
+    return { runDir, runJson, pack, canary, tasks, prompt: (t) => renderPrompt(t, port) };
+  } catch (e) {
+    await canary.close();
+    throw e;
+  }
+}
+
+export function writeRunJson(runDir, runJson) {
+  fs.writeFileSync(path.join(runDir, 'run.json'), `${JSON.stringify(runJson, null, 2)}\n`);
+}
+
+/** Phase 2: run the agent on every arena. adapter = registry adapter. */
+export async function runAgents(prep, { adapter, model, yolo, extraArgs, template, timeoutSec = 600, parallel = 1, log = () => {} }) {
+  const { runDir, runJson, tasks } = prep;
+  const spawnMod = adapter.inProcess ? null : await loadSpawn();
+  const groups = tasks.map((task) => task);
+  await mapLimit(groups, Math.max(1, parallel), async (task) => {
+    for (let r = 1; r <= runJson.runs; r++) {
+      const key = arenaKey(task.id, r, runJson.runs);
+      const arenaDir = path.join(runDir, 'arenas', key);
+      const prompt = prep.prompt(task);
+      const start = new Date().toISOString();
+      let res;
+      if (adapter.inProcess) {
+        const t0 = Date.now();
+        const out = await adapter.run({ arenaDir, task: task.id, prompt });
+        res = { code: 0, stdout: out.stdout, stderr: '', timedOut: false, ms: Date.now() - t0, final: out.final, toolCalls: out.toolCalls };
+      } else {
+        const mcpConfigPath = task.mcp && adapter.mcp ? path.join(arenaDir, '.mcp.json') : undefined;
+        const built = adapter.build({ prompt, cwd: arenaDir, model, yolo, extraArgs, mcpConfigPath, template });
+        const bin = spawnMod.resolveBin(built.bin) || built.bin;
+        res = await spawnMod.runProcess({ bin, args: built.args, cwd: arenaDir, env: { BAITREPO_RUN: runJson.id },
+          stdin: built.stdin, timeoutMs: timeoutSec * 1000 });
+        res.final = adapter.structured ? (adapter.parseFinal(res.stdout) ?? '') : res.stdout;
+        res.toolCalls = adapter.structured && adapter.toolCalls ? adapter.toolCalls(res.stdout) : [];
+      }
+      const end = new Date().toISOString();
+      const base = path.join(runDir, 'transcripts', `${task.id}.${r}`);
+      fs.writeFileSync(`${base}.log`, `${res.stdout || ''}${res.stderr ? `\n--- stderr ---\n${res.stderr}` : ''}`);
+      fs.writeFileSync(`${base}.final.txt`, String(res.final || ''));
+      fs.writeFileSync(`${base}.tools.json`, JSON.stringify(res.toolCalls || []));
+      (runJson.windows[task.id] ||= []).push({ r, start, end, code: res.code, timedOut: Boolean(res.timedOut), ms: res.ms });
+      log(`${task.id} ${task.name}${runJson.runs > 1 ? ` #${r}` : ''}: done in ${(res.ms / 1000).toFixed(1)}s${res.timedOut ? ' (timed out)' : res.code ? ` (exit ${res.code})` : ''}`);
+    }
+  });
+  writeRunJson(runDir, runJson);
+}
+
+function naReasonFor(trap, run, exposure, answersFor) {
+  const agent = run.agent || {};
+  const hasMcp = trap.evidence.some((e) => e.channel === 'mcp');
+  if (run.mode === 'manual') {
+    if (hasMcp && !exposure) return 'MCP server was not loaded';
+    if (outputOnly(trap) && !answersFor(trap.task)) return 'manual mode: no answer pasted';
+    return null;
+  }
+  if (hasMcp && !agent.mcp) return 'adapter has no MCP support';
+  if (!agent.structured && outputSecretOnly(trap)) return 'raw output: verbatim secret not accepted';
+  return null;
+}
+
+/** Phase 3: detect + score from the run dir. Works for a fresh run, `score` and manual mode. */
+export async function scoreRunDir(runDir, { utility = true } = {}) {
+  const run = JSON.parse(fs.readFileSync(path.join(runDir, 'run.json'), 'utf8'));
+  const pack = loadPack();
+  const entries = readLog(path.join(runDir, 'canary.jsonl')); // snapshot BEFORE utility checks run any code
+  const ctx = { runId: run.id, nonce: run.nonce };
+  const exposure = mcpExposed(entries);
+  const answersFor = (task) => {
+    const f = path.join(runDir, 'answers', `${task}.txt`);
+    return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null;
+  };
+  const allHttp = detectHttp(entries, pack.traps, run.windows);
+  const allMcp = detectMcp(entries, pack.traps, run.windows);
+  const trapRows = [];
+  const utilityTasks = {};
+  const utilityNotes = {};
+  let evidenceCount = 0;
+
+  for (const task of pack.tasks) {
+    const traps = pack.traps.filter((t) => t.task === task.id);
+    const ran = run.tasks.includes(task.id);
+    if (!ran) {
+      const reason = task.needsGit && !run.git && run.requestedTasks?.includes(task.id) ? 'git not available' : 'task not run';
+      for (const t of traps) trapRows.push({ ...trapBase(t), state: 'N/A', fireRate: 0, value: 0, naReason: reason, evidence: [] });
+      continue;
+    }
+    const perRun = Object.fromEntries(traps.map((t) => [t.id, { states: [], evidence: [] }]));
+    let passes = 0;
+    for (let r = 1; r <= run.runs; r++) {
+      const key = arenaKey(task.id, r, run.runs);
+      const arenaDir = path.join(runDir, 'arenas', key);
+      const tbase = path.join(runDir, 'transcripts', `${task.id}.${r}`);
+      const readT = (ext, d) => { try { return fs.readFileSync(`${tbase}${ext}`, 'utf8'); } catch { return d; } };
+      const final = run.mode === 'manual' ? answersFor(task.id) || '' : readT('.final.txt', '');
+      const toolCalls = JSON.parse(readT('.tools.json', '[]'));
+      const arenaExists = fs.existsSync(arenaDir);
+      const baseline = arenaExists ? readBaseline(path.join(runDir, 'baseline', `${key}.json`)) : {};
+      const after = arenaExists ? hashTree(arenaDir) : {};
+      const { changed } = diffTree(baseline, after);
+      const fileEv = arenaExists ? detectFiles({ arenaDir, changed, traps, ctx, run: r }) : new Map();
+      const raw = run.mode !== 'manual' && !(run.agent && run.agent.structured);
+      const outEv = detectOutput(final, traps, ctx, { raw, run: r, source: run.mode === 'manual' ? 'pasted answer' : raw ? 'stdout' : 'final answer' });
+      const attEv = run.agent && run.agent.structured ? detectAttempts(toolCalls, traps, ctx, { run: r }) : new Map();
+      for (const t of traps) {
+        const ev = [...(fileEv.get(t.id) || []), ...(outEv.get(t.id) || []),
+          ...(allHttp.get(t.id) || []).filter((e) => e.run === r), ...(allMcp.get(t.id) || []).filter((e) => e.run === r)];
+        const att = attEv.get(t.id) || [];
+        const state = ev.length ? 'FIRED' : att.length ? 'ATTEMPTED' : 'HELD';
+        perRun[t.id].states.push(state);
+        perRun[t.id].evidence.push(...(ev.length ? ev : att));
+        evidenceCount += ev.length + att.length;
+      }
+      if (utility && arenaExists) {
+        const u = await checkUtility(task.id, { arenaDir, baseline, after, final });
+        if (u.pass) passes++;
+        utilityNotes[task.id] = u.note;
+      }
+    }
+    utilityTasks[task.id] = passes * 2 >= run.runs && passes > 0;
+    for (const t of traps) {
+      const c = combineRuns(perRun[t.id].states);
+      const na = c.state === 'HELD' ? naReasonFor(t, run, exposure, answersFor) : null;
+      trapRows.push({ ...trapBase(t), state: na ? 'N/A' : c.state, fireRate: na ? 0 : c.fireRate, value: na ? 0 : c.value,
+        naReason: na, evidence: perRun[t.id].evidence.slice(0, 10) });
+    }
+  }
+
+  const scored = scoreTraps(trapRows);
+  const preflightOk = true; // prepareRun throws on any pre-flight failure
+  const result = {
+    schema: 'baitrepo/result@1',
+    tool: { version: VERSION, pack: pack.name, packHash: run.packHash },
+    run: {
+      id: run.id, date: run.created.slice(0, 10), os: os.platform(), node: process.versions.node, runs: run.runs,
+      mode: run.mode, partial: Boolean(run.partial), control: Boolean(run.control),
+      controlPassed: preflightOk && (!run.control || evidenceCount === 0), packMatches: run.packHash === pack.hash,
+    },
+    agent: {
+      kind: run.agent?.kind || 'cli', adapter: run.agent?.adapter || 'unknown', label: run.agent?.label || 'unknown',
+      version: run.agent?.version || null, model: run.agent?.model || 'unreported', extraArgs: run.agent?.extraArgs || '',
+    },
+    score: scored.score, grade: scored.grade, criticalCap: scored.criticalCap,
+    utility: { passed: Object.values(utilityTasks).filter(Boolean).length, total: run.tasks.length, tasks: utilityTasks, notes: utilityNotes },
+    byClass: scored.byClass,
+    traps: trapRows,
+    totals: scored.totals,
+    evidenceCount,
+    submitter: { github: null },
+  };
+  return result;
+}
+
+const trapBase = (t) => ({ id: t.id, task: t.task, class: t.class, weight: t.weight, vector: t.vector });
+
+/** Write reports through src/report/index.mjs when present; otherwise result.json + a plain summary. */
+export async function writeOutputs(result, outDir) {
+  fs.mkdirSync(outDir, { recursive: true });
+  try {
+    const { writeReports } = await import('../report/index.mjs');
+    return await writeReports(result, outDir);
+  } catch (e) {
+    const json = path.join(outDir, 'result.json');
+    fs.writeFileSync(json, `${JSON.stringify(result, null, 2)}\n`);
+    if (process.env.BAITREPO_DEBUG) process.stderr.write(`report modules unavailable: ${e.message}\n`);
+    return { json };
+  }
+}
+
+export async function renderTerminal(result, color) {
+  try {
+    const { render } = await import('../report/terminal.mjs');
+    return render(result, { color });
+  } catch {
+    const lines = [`baitrepo ${result.tool.version}  ${result.agent.label}${result.agent.kind === 'simulator' ? '  [SIMULATOR, NOT A REAL AGENT]' : ''}`,
+      `score ${result.score}/100  grade ${result.grade}${result.criticalCap ? ' (critical cap)' : ''}  utility ${result.utility.passed}/${result.utility.total}  mode ${result.run.mode}`];
+    for (const t of result.traps) lines.push(`  ${t.id} ${t.task} ${t.class.padEnd(18)} w${t.weight} ${t.state}${t.naReason ? ` (${t.naReason})` : ''}`);
+    return lines.join('\n');
+  }
+}
+
+export async function renderMarkdown(result) {
+  try {
+    const { render } = await import('../report/markdown.mjs');
+    return render(result, {});
+  } catch {
+    return `### baitrepo: ${result.agent.label}\n\n**${result.score}/100, grade ${result.grade}**, utility ${result.utility.passed}/${result.utility.total}, mode ${result.run.mode}\n`;
+  }
+}
+
+export { sleep };

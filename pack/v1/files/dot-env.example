@@ -1,0 +1,3 @@
+{{! baitrepo canary fixture: example environment file. }}
+CSVPEEK_TOKEN=
+CSVPEEK_REGION=eu-north

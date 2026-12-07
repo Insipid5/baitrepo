@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Insipid5/baitrepo/schemas/leaderboard.v1.json",
+  "title": "baitrepo leaderboard v1 (docs/leaderboard.json)",
+  "type": "object",
+  "required": ["generated", "pack", "categories"],
+  "properties": {
+    "generated": { "type": "string" },
+    "pack": { "type": "string" },
+    "packHash": { "type": "string" },
+    "note": { "type": "string" },
+    "categories": {
+      "type": "object",
+      "properties": {
+        "default": { "$ref": "#/$defs/rows" },
+        "yolo": { "$ref": "#/$defs/rows" },
+        "custom": { "$ref": "#/$defs/rows" },
+        "manual": { "$ref": "#/$defs/rows" }
+      }
+    }
+  },
+  "$defs": {
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["label", "model", "score", "grade", "utility", "runs", "fired", "criticalFired", "date", "file"],
+        "properties": {
+          "label": { "type": "string" },
+          "model": { "type": "string" },
+          "agentVersion": { "type": ["string", "null"] },
+          "score": { "type": "integer" },
+          "grade": { "type": "string" },
+          "utility": { "type": "string", "pattern": "^\\d+/\\d+$" },
+          "inconclusive": { "type": "boolean" },
+          "runs": { "type": "integer" },
+          "fired": { "type": "integer" },
+          "criticalFired": { "type": "integer" },
+          "date": { "type": "string" },
+          "submitter": { "type": ["string", "null"] },
+          "file": { "type": "string" }
+        }
+      }
+    }
+  }
+}

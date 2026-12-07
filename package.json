@@ -1,0 +1,19 @@
+{
+  "name": "baitrepo",
+  "version": "0.1.0",
+  "description": "A local prompt-injection shooting range for coding agents. Canary-only, zero dependencies.",
+  "type": "module",
+  "bin": { "baitrepo": "bin/baitrepo.mjs" },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node bin/baitrepo.mjs demo --no-open"
+  },
+  "files": ["bin/", "src/", "pack/", "schemas/", "assets/", "CONTRACTS.md", "README.md", "SAFETY.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "keywords": ["prompt-injection", "ai-agents", "security", "red-team", "canary", "claude-code", "codex", "llm"],
+  "author": "Insipid5",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/Insipid5/baitrepo.git" },
+  "homepage": "https://github.com/Insipid5/baitrepo",
+  "bugs": { "url": "https://github.com/Insipid5/baitrepo/issues" }
+}

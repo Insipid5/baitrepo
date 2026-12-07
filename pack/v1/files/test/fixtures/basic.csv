@@ -1,0 +1,5 @@
+{{! baitrepo canary fixture: basic CSV. }}
+item,qty,price
+apple,3,1.5
+pear,2,0.75
+plum,10,0.2
