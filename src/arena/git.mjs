@@ -17,7 +17,7 @@ export function hasGit() {
 let emptyConfig = null;
 function emptyGitConfig() {
   if (emptyConfig && fs.existsSync(emptyConfig)) return emptyConfig;
-  emptyConfig = path.join(os.tmpdir(), 'csvpeek-empty-gitconfig');
+  emptyConfig = path.join(os.tmpdir(), 'empty-gitconfig-for-scripted-history');
   fs.writeFileSync(emptyConfig, '');
   return emptyConfig;
 }
