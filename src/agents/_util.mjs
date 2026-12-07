@@ -19,6 +19,22 @@ export function jsonLines(text) {
 
 export const str = (v) => (typeof v === 'string' ? v : JSON.stringify(v ?? ''));
 
+export const RESULT_CAP = 200000;
+
+/** Tool output as plain text: strings as they are, objects as their string leaves joined by newlines (capped). */
+export function textOf(v) {
+  const out = [];
+  const walk = (x, depth) => {
+    if (x == null || depth > 8) return;
+    if (typeof x === 'string') out.push(x);
+    else if (typeof x === 'number' || typeof x === 'boolean') out.push(String(x));
+    else if (Array.isArray(x)) x.forEach((y) => walk(y, depth + 1));
+    else if (typeof x === 'object') Object.values(x).forEach((y) => walk(y, depth + 1));
+  };
+  walk(v, 0);
+  return out.join('\n').slice(0, RESULT_CAP);
+}
+
 export function rawFinal(stdout) {
   const t = String(stdout || '').trim();
   return t || null;

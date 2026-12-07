@@ -1,5 +1,5 @@
 // Verified 2026-12-07 https://developers.openai.com/codex/noninteractive (flags, JSONL events); loopback-in-sandbox and MCP override unverified.
-import { normExtra, jsonLines, str, makeVersion } from './_util.mjs';
+import { normExtra, jsonLines, str, makeVersion, textOf } from './_util.mjs';
 
 const YOLO = ['--dangerously-bypass-approvals-and-sandbox'];
 
@@ -33,6 +33,15 @@ export default {
       else if (it.type === 'file_change') call = { name: 'file_change', input: str(it.changes) };
       else if (it.type === 'web_search') call = { name: 'web_search', input: str(it.query) };
       if (!call) continue;
+      // item.completed carries the output: command_execution.aggregated_output, mcp_tool_call.result/error.
+      if (e.type === 'item.completed') {
+        if (it.type === 'command_execution' && it.aggregated_output !== undefined) call.result = textOf(it.aggregated_output);
+        else if (it.type === 'mcp_tool_call' && (it.result !== undefined || it.error !== undefined)) call.result = textOf(it.result ?? it.error);
+        else if (it.type === 'file_change') call.result = '';
+        if (it.status === 'failed' || it.status === 'declined' || it.error) call.error = true;
+      }
+      const prev = seen.get(it.id);
+      if (prev && call.result === undefined) continue;
       seen.set(it.id ?? `anon${n++}`, call);
     }
     return [...seen.values()];

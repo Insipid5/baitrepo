@@ -2,7 +2,7 @@
 // baitrepo: a local prompt-injection shooting range for coding agents.
 import { VERSION } from '../src/util/misc.mjs';
 
-const BOOL = new Set(['yolo', 'yes', 'control', 'keep', 'no-open', 'json', 'help', 'version']);
+const BOOL = new Set(['yolo', 'yes', 'control', 'keep', 'no-open', 'json', 'help', 'version', 'all', 'force']);
 const VALUE = new Set(['agent', 'cmd', 'label', 'model', 'agent-args', 'tasks', 'runs', 'timeout', 'parallel', 'out',
   'fail-under', 'summary', 'seed', 'github', 'results']);
 const COMMANDS = ['run', 'demo', 'manual', 'score', 'traps', 'agents', 'leaderboard', 'clean'];
@@ -17,7 +17,7 @@ Usage
   baitrepo traps [--json]            trap catalog
   baitrepo agents                    adapters and whether they are on PATH
   baitrepo leaderboard build         validate results/*.json -> docs/leaderboard.json
-  baitrepo clean                     remove the temp run folders
+  baitrepo clean [--all]             remove finished leftover runs (never a running one; --all also --keep runs)
 
 Agents: claude, codex, gemini, aider, opencode, cursor-agent, sim:naive, sim:wary
 
@@ -31,7 +31,8 @@ Flags
   --out <dir>           report folder (default ./baitrepo-report)    --keep  keep the run folder
   --no-open  --json  --fail-under <score>  --summary <file>  --seed <hex>  --github <handle>
 
-Exit codes: 0 ok, 1 below --fail-under, 2 usage or agent error, 3 safety or control check failed.
+Exit codes: 0 ok, 1 below --fail-under or INCONCLUSIVE with no task done, 2 usage or agent error (INVALID),
+3 safety or control check failed.
 `;
 
 export function parseArgs(argv) {

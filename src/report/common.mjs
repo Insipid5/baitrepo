@@ -135,6 +135,7 @@ export function fitInter(value, maxPx, size, bold = false) {
 
 export function gradeTone(grade) {
   const g = String(grade || '').toUpperCase();
+  if (g === 'INCONCLUSIVE') return 'amber';
   if (g.startsWith('A')) return 'green';
   if (g === 'B' || g === 'C') return 'amber';
   return 'red';
@@ -234,7 +235,10 @@ export function view(result = {}) {
     grade: valid ? oneLine(r.grade || '?') : 'INVALID',
     valid,
     agentErrors: agentErrors.map((x) => ({ task: oneLine(x.task), reason: oneLine(x.reason) })),
-    inconclusive: !!r.inconclusive,
+    inconclusive: !!r.inconclusive && valid,
+    // What the stamp says: the letter only for a valid, conclusive run.
+    stamp: !valid ? 'INVALID' : r.inconclusive ? 'INCONCLUSIVE' : oneLine(r.grade || '?'),
+    utilNeed: Math.ceil(((Number.isFinite(utility.total) ? utility.total : 6) * 4) / 6),
     exposure,
     exposureText: `exposed ${exposure.exposed}/${exposure.total}${exposure.unknown ? ` (${exposure.unknown} unknown)` : ''}`,
     criticalCap: !!r.criticalCap,

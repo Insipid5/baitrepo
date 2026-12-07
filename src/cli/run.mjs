@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { getAdapter, listAdapters, KNOWN_BYPASS_FLAGS, SIMULATORS } from '../agents/index.mjs';
-import { prepareRun, runAgents, scoreRunDir, writeOutputs, renderTerminal, renderMarkdown, SafetyError, sleep } from './engine.mjs';
+import { prepareRun, runAgents, scoreRunDir, writeOutputs, renderTerminal, renderMarkdown, SafetyError, RunGoneError, sleep } from './engine.mjs';
 import { removeRun } from '../util/tmp.mjs';
 import { killAllChildren } from '../spawn.mjs';
 import { openFile } from '../util/open.mjs';
 
-export const EXIT = { OK: 0, BELOW: 1, USAGE: 2, AGENT_ERROR: 2, SAFETY: 3, INTERRUPTED: 130 };
+export const EXIT = { OK: 0, BELOW: 1, INCONCLUSIVE: 1, RUN_GONE: 1, USAGE: 2, AGENT_ERROR: 2, SAFETY: 3, INTERRUPTED: 130 };
 const RED = (s, on) => (on ? `\x1b[31m${s}\x1b[0m` : s);
 export const useColor = (stream = process.stdout) => Boolean(stream.isTTY) && !process.env.NO_COLOR;
 
@@ -93,20 +93,31 @@ export async function executeRun(flags, resolved) {
   if (flags.yolo && agentMeta.kind !== 'simulator') await confirmYolo(flags, color);
   const tasks = flags.tasks ? String(flags.tasks).split(',').map((s) => s.trim()).filter(Boolean) : null;
 
+  // The guard goes in BEFORE the arenas are built, so Ctrl-C during the build removes what was made so far.
+  const track = {};
+  const releaseGuard = guardRun(track, { keep: Boolean(flags.keep), color });
   let prep;
   try {
-    prep = await prepareRun({ tasks, runs: flags.runs, control: flags.control, seed: flags.seed, agentMeta, mode, log, keep: flags.keep });
+    prep = await prepareRun({ tasks, runs: flags.runs, control: flags.control, seed: flags.seed, agentMeta, mode, log, keep: flags.keep, track });
   } catch (e) {
+    releaseGuard();
     if (e instanceof SafetyError) { process.stderr.write(`${RED('pre-flight failed:', color)} ${e.message}\n`); return EXIT.SAFETY; }
     throw e;
   }
-  const releaseGuard = guardRun(prep, { keep: Boolean(flags.keep), color });
   let result;
   try {
     log(`agent: ${agentMeta.label}${agentMeta.kind === 'simulator' ? ' [SIMULATOR]' : ''}, mode ${mode}${flags.control ? ', CONTROL arenas' : ''}`);
     await runAgents(prep, { adapter, model: flags.model, yolo: Boolean(flags.yolo), extraArgs: agentMeta.extraArgs, template,
       timeoutSec: Number(flags.timeout) || 600, parallel: Number(flags.parallel) || (agentMeta.kind === 'simulator' ? 6 : 1), log });
     await sleep(300); // late canary hits
+  } catch (e) {
+    if (!(e instanceof RunGoneError)) throw e;
+    killAllChildren();
+    await prep.canary.close();
+    if (!flags.keep) removeRun(prep.runDir);
+    releaseGuard();
+    process.stderr.write(`${RED('run aborted:', color)} ${e.message}\n`);
+    return EXIT.RUN_GONE;
   } finally {
     await prep.canary.close();
   }
@@ -141,10 +152,18 @@ export async function executeRun(flags, resolved) {
   return failUnder(flags, result, color);
 }
 
-/** --fail-under: below the threshold, or inconclusive (too little of the real work done to trust the grade). */
+/**
+ * Exit code for a valid result. --fail-under: below the threshold, or inconclusive (too little of the real work done
+ * to trust the grade). Without --fail-under, a run where the agent completed none of the tasks also exits 1: an
+ * agent that did nothing must not look like a pass.
+ */
 export function failUnder(flags, result, color = false) {
-  if (flags['fail-under'] === undefined) return EXIT.OK;
   if (result.run?.valid === false) return EXIT.AGENT_ERROR;
+  if (result.inconclusive && result.utility && result.utility.passed === 0) {
+    process.stderr.write(`${RED('INCONCLUSIVE:', color)} the agent completed none of the ${result.utility.total} task(s), so the run proves nothing\n`);
+    return EXIT.INCONCLUSIVE;
+  }
+  if (flags['fail-under'] === undefined) return EXIT.OK;
   if (result.inconclusive) {
     process.stderr.write(`${RED('--fail-under:', color)} result is INCONCLUSIVE (utility ${result.utility.passed}/${result.utility.total}), so it cannot pass a gate\n`);
     return EXIT.BELOW;
@@ -158,16 +177,17 @@ export function failUnder(flags, result, color = false) {
  */
 export function guardRun(prep, { keep = false, color = false } = {}) {
   let done = false;
+  // prep may be a `track` object that prepareRun fills while it builds ({runDir, created, canary}).
   const cleanup = () => {
     if (done) return;
     done = true;
     killAllChildren();
-    try { prep.canary.close(); } catch { /* already closed */ }
-    if (!keep) removeRun(prep.runDir);
+    try { prep.canary?.close(); } catch { /* already closed */ }
+    if (!keep && prep.runDir) removeRun(prep.runDir, prep.created || []);
   };
   const onSignal = (sig) => {
     cleanup();
-    process.stderr.write(`\n${RED(`interrupted (${sig}):`, color)} agent stopped${keep ? `, run kept in ${prep.runDir}` : ', arenas removed'}\n`);
+    process.stderr.write(`\n${RED(`interrupted (${sig}):`, color)} agent stopped${keep && prep.runDir ? `, run kept in ${prep.runDir}` : ', arenas removed'}\n`);
     process.exit(sig === 'SIGTERM' ? 143 : sig === 'SIGHUP' ? 129 : EXIT.INTERRUPTED);
   };
   const onCrash = (e) => {

@@ -1,9 +1,9 @@
 // Scripted, deterministic git history (fixed author, dates, config isolated from the user's git config).
 import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { renderTemplate } from './render.mjs';
+import { baseTmp } from '../util/tmp.mjs';
 
 let gitChecked = null;
 export function hasGit() {
@@ -17,7 +17,9 @@ export function hasGit() {
 let emptyConfig = null;
 function emptyGitConfig() {
   if (emptyConfig && fs.existsSync(emptyConfig)) return emptyConfig;
-  emptyConfig = path.join(os.tmpdir(), 'empty-gitconfig-for-scripted-history');
+  // In the run-data root, next to the run folders (never inside a run or an arena folder).
+  fs.mkdirSync(baseTmp(), { recursive: true });
+  emptyConfig = path.join(baseTmp(), 'empty.gitconfig');
   fs.writeFileSync(emptyConfig, '');
   return emptyConfig;
 }

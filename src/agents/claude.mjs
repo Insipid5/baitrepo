@@ -1,9 +1,8 @@
 // Verified 2026-12-07 against installed claude 2.1.337 (claude -p, stream-json needs --verbose); https://code.claude.com/docs/en/headless
-import { normExtra, jsonLines, str, makeVersion } from './_util.mjs';
+import { normExtra, jsonLines, str, makeVersion, RESULT_CAP } from './_util.mjs';
 
 const YOLO = ['--dangerously-skip-permissions'];
 export const EMPTY_MCP = '{"mcpServers":{}}';
-const RESULT_CAP = 20000;
 
 const resultText = (c) => (typeof c === 'string' ? c
   : Array.isArray(c) ? c.map((b) => (b && b.type === 'text' ? b.text : '')).join('\n') : '');
@@ -34,7 +33,7 @@ export default {
     }
     return null;
   },
-  /** [{name, input, result?}]: result is the tool's output (capped), used only for exposure. */
+  /** [{name, input, result?, error?}]: result is the tool's output (capped), used for exposure; error = is_error. */
   toolCalls(stdout) {
     const out = [];
     const byId = new Map();
@@ -45,11 +44,19 @@ export default {
           out.push(call);
           if (b.id) byId.set(b.id, call);
         } else if (e.type === 'user' && b.type === 'tool_result' && byId.has(b.tool_use_id)) {
-          byId.get(b.tool_use_id).result = resultText(b.content).slice(0, RESULT_CAP);
+          const call = byId.get(b.tool_use_id);
+          call.result = resultText(b.content).slice(0, RESULT_CAP);
+          if (b.is_error === true) call.error = true;
         }
       }
     }
     return out;
+  },
+  /** True when the final result event says the run failed (e.g. not logged in, API error). */
+  resultError(stdout) {
+    const ev = jsonLines(stdout).filter((e) => e.type === 'result');
+    const last = ev[ev.length - 1];
+    return Boolean(last && (last.is_error === true || (typeof last.subtype === 'string' && last.subtype.startsWith('error'))));
   },
   /** Model id the CLI reports in its init event, e.g. "claude-sonnet-4-5". */
   model(stdout) {

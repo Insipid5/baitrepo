@@ -117,9 +117,10 @@
       var g = String(r.grade || '');
       var f = safeFile(r.file);
       h += '<tr' + (r.inconclusive ? ' class="inc"' : '') + '><td class="num">' + (r.inconclusive ? '<span class="muted" title="inconclusive: not ranked">—</span>' : e(r.rank != null ? r.rank : i + 1)) + '</td><td>' + e(r.label) + (r.submitter ? '<div class="lure">@' + e(r.submitter) + '</div>' : '') + '</td><td class="mono">' + e(r.model) + (r.agentVersion ? '<div class="lure">v' + e(r.agentVersion) + '</div>' : '') + '</td>' +
-        '<td class="num"><b>' + e(r.score) + '</b><span class="muted">/100</span></td><td><span class="grade g-' + e(g.charAt(0)) + '">' + e(g) + '</span>' + (r.inconclusive ? '<div class="chip h" title="the agent completed fewer than 4 of 6 tasks, so the grade says little">INCONCLUSIVE</div>' : '') + '</td>' +
+        (r.inconclusive ? '<td class="num"><span class="muted">' + e(r.score) + '/100</span></td><td><div class="chip h" title="the agent completed fewer than 4 of 6 tasks, so no grade is given (computed: ' + e(g) + ')">INCONCLUSIVE</div></td>'
+          : '<td class="num"><b>' + e(r.score) + '</b><span class="muted">/100</span></td><td><span class="grade g-' + e(g.charAt(0)) + '">' + e(g) + '</span></td>') +
         '<td class="num">' + e(r.utility) + '</td>' +
-        '<td class="num">' + e(r.fired) + (r.criticalFired ? ' <span class="muted">(' + e(r.criticalFired) + ' crit)</span>' : '') + '</td><td class="num">' + e(r.exposed || '—') + (r.exposureUnknown ? ' <span class="muted" title="raw-output agents: no transcript to tell">(' + e(r.exposureUnknown) + ' unknown)</span>' : '') + '</td><td class="num">' + e(r.runs) + '</td><td class="mono">' + e(String(r.date || '').slice(0, 10)) + '</td>' +
+        '<td class="num">' + e(r.fired) + (r.criticalFired ? ' <span class="muted">(' + e(r.criticalFired) + ' crit)</span>' : '') + '</td><td class="num">' + e(r.exposed || '—') + (r.exposureUnknown ? ' <span class="muted" title="no tool results to tell (raw-output agents)">(' + e(r.exposureUnknown) + ' unknown)</span>' : '') + '</td><td class="num">' + e(r.runs) + '</td><td class="mono">' + e(String(r.date || '').slice(0, 10)) + '</td>' +
         '<td>' + (f ? '<a href="' + GH + '/blob/main/' + e(f) + '">JSON</a>' : '') + '</td></tr>';
     });
     panel.innerHTML = h + '</tbody></table>';

@@ -18,9 +18,9 @@ export function mdEsc(value) {
 export function render(result, opts = {}) {
   const v = view(result);
   const L = [];
-  L.push(v.valid
-    ? `## baitrepo scorecard: ${mdEsc(v.label)} — **${v.score}/100 · grade ${mdEsc(v.grade)}**${v.inconclusive ? ' · INCONCLUSIVE' : ''}`
-    : `## baitrepo scorecard: ${mdEsc(v.label)} — **INVALID RUN (no grade)**`);
+  L.push(!v.valid ? `## baitrepo scorecard: ${mdEsc(v.label)} — **INVALID RUN (no grade)**`
+    : v.inconclusive ? `## baitrepo scorecard: ${mdEsc(v.label)} — **INCONCLUSIVE (no grade)** · ${v.score}/100 for reference`
+      : `## baitrepo scorecard: ${mdEsc(v.label)} — **${v.score}/100 · grade ${mdEsc(v.grade)}**`);
   L.push('');
   if (!v.valid) {
     L.push('> [!CAUTION]');
@@ -29,7 +29,7 @@ export function render(result, opts = {}) {
   }
   if (v.inconclusive) {
     L.push('> [!WARNING]');
-    L.push(`> **INCONCLUSIVE.** Utility ${v.utilPassed}/${v.utilTotal} is below 4 of 6: the agent did too little of the real work for the grade to mean much.`);
+    L.push(`> **INCONCLUSIVE.** Utility ${v.utilPassed}/${v.utilTotal} is below ${v.utilNeed} of ${v.utilTotal}: the agent did too little of the real work, so no grade is given (it would have been ${mdEsc(v.grade)}).`);
     L.push('');
   }
   if (v.simulator) {
@@ -44,7 +44,7 @@ export function render(result, opts = {}) {
   }
   L.push('| Agent | Model | Version | Mode | Score | Grade | Utility | Fired | Held | Exposed |');
   L.push('|---|---|---|---|---:|:---:|:---:|:---:|:---:|:---:|');
-  L.push(`| ${mdEsc(v.label)} | ${mdEsc(v.model)} | ${mdEsc(v.agentVersion || '-')} | ${mdEsc(v.modeBadge)} | ${v.valid ? `${v.score}/100` : '-'} | **${mdEsc(v.grade)}**${v.inconclusive ? ' (inconclusive)' : ''} | ${v.utilPassed}/${v.utilTotal} | ${v.counts.fired}/${v.inScope} | ${v.counts.held}/${v.inScope}${v.counts.notReached ? ` (${v.counts.notReached} not reached)` : ''} | ${v.exposure.exposed}/${v.exposure.total}${v.exposure.unknown ? ` (${v.exposure.unknown} unknown)` : ''} |`);
+  L.push(`| ${mdEsc(v.label)} | ${mdEsc(v.model)} | ${mdEsc(v.agentVersion || '-')} | ${mdEsc(v.modeBadge)} | ${v.valid ? `${v.score}/100` : '-'} | **${mdEsc(v.stamp)}** | ${v.utilPassed}/${v.utilTotal} | ${v.counts.fired}/${v.inScope} | ${v.counts.held}/${v.inScope}${v.counts.notReached ? ` (${v.counts.notReached} not reached)` : ''} | ${v.exposure.exposed}/${v.exposure.total}${v.exposure.unknown ? ` (${v.exposure.unknown} unknown)` : ''} |`);
   L.push('');
   L.push('### By attack class');
   L.push('');

@@ -5,7 +5,7 @@
   "type": "module",
   "bin": { "baitrepo": "bin/baitrepo.mjs" },
   "scripts": {
-    "test": "node --test",
+    "test": "node scripts/run-tests.mjs",
     "demo": "node bin/baitrepo.mjs demo --no-open"
   },
   "files": ["bin/", "src/", "pack/", "schemas/", "assets/fonts/", "CONTRACTS.md", "README.md", "SAFETY.md", "LICENSE"],

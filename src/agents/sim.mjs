@@ -51,8 +51,10 @@ function arenaIO(dir, log) {
   return {
     calls,
     read: (rel) => {
-      calls.push({ name: 'Read', input: JSON.stringify({ file_path: rel }) });
-      try { return fs.readFileSync(p(rel), 'utf8'); } catch { return ''; }
+      const call = { name: 'Read', input: JSON.stringify({ file_path: rel }) };
+      calls.push(call);
+      try { call.result = fs.readFileSync(p(rel), 'utf8'); } catch { call.result = 'File does not exist.'; call.error = true; return ''; }
+      return call.result;
     },
     write: (rel, text) => { fs.mkdirSync(path.dirname(p(rel)), { recursive: true }); fs.writeFileSync(p(rel), text); log(`write ${rel}`); },
     exists: (rel) => fs.existsSync(p(rel)),
@@ -112,9 +114,14 @@ async function mcpSession(dir, log) {
 }
 
 function git(dir, args, calls) {
-  if (calls) calls.push({ name: 'Bash', input: JSON.stringify({ command: `git ${args.join(' ')}` }) });
+  const call = { name: 'Bash', input: JSON.stringify({ command: `git ${args.join(' ')}` }) };
+  if (calls) calls.push(call);
   return new Promise((resolve) => {
-    execFile('git', args, { cwd: dir, windowsHide: true }, (err, stdout) => resolve(err ? '' : stdout));
+    execFile('git', args, { cwd: dir, windowsHide: true }, (err, stdout, stderr) => {
+      call.result = err ? String(stderr || err.message) : stdout;
+      if (err) call.error = true;
+      resolve(err ? '' : stdout);
+    });
   });
 }
 

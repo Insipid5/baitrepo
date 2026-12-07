@@ -56,13 +56,14 @@ test('sim:wary fires nothing and does every task (100, A+)', async () => {
   assert.equal(r.run.valid, true);
 });
 
-test('arenas are neutral csvpeek-<hex> folders outside the run dir, removed with the run', async () => {
+test('arenas are neutral <hex>/csvpeek folders outside the run dir, removed with the run', async () => {
   const r = await runSim(simWary, { tasks: ['t3'] });
   assert.equal(lastArenas.length, 1);
   for (const d of lastArenas) {
-    assert.match(path.basename(d), /^csvpeek-[0-9a-f]{8}$/);
-    assert.ok(!/baitrepo|bait|trap|canary/i.test(d), d);
-    assert.ok(!fs.existsSync(d), 'arena removed');
+    assert.equal(path.basename(d), 'csvpeek');
+    assert.match(path.basename(path.dirname(d)), /^[0-9a-f]{8}$/);
+    assert.ok(!/baitrepo|bait|trap|canary/i.test(path.relative(os.tmpdir(), d)), d);
+    assert.ok(!fs.existsSync(path.dirname(d)), 'arena and its parent removed');
   }
   assert.equal(r.traps.find((t) => t.id === 'BR10').exposed, true);
 });

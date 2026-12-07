@@ -7,8 +7,15 @@ import { arenaContext, buildArena } from '../src/arena/build.mjs';
 
 export const pack = loadPack();
 
+// Every temp folder a test makes is removed when the test process exits (npm test also runs everything under a
+// private TMPDIR that it deletes afterwards).
+const made = new Set();
+process.on('exit', () => { for (const d of made) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ } } });
+
 export function tmpDir(prefix = 'baitrepo-test-') {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  made.add(d);
+  return d;
 }
 
 /** Build one arena in a fresh temp dir. */

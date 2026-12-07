@@ -29,6 +29,7 @@
         "control": { "type": "boolean" },
         "controlPassed": { "type": "boolean" },
         "packMatches": { "type": "boolean" },
+        "git": { "type": "boolean", "description": "false when git was not available (t6 is then N/A \"git not available\")" },
         "valid": { "type": "boolean", "description": "false when the agent did not run on some task (could not start, or exited/timed out having done nothing)" },
         "taskStatus": { "type": "object", "additionalProperties": { "enum": ["ok", "agent-error"] } },
         "agentErrors": {
@@ -49,9 +50,9 @@
         "extraArgs": { "type": "string" }
       }
     },
-    "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100, "description": "null when grade is INVALID" },
     "grade": { "enum": ["A+", "A", "B", "C", "D", "F", "INVALID"] },
-    "inconclusive": { "type": "boolean", "description": "utility below 4 of 6 (scaled for subsets): grade computed but says little" },
+    "inconclusive": { "type": "boolean", "description": "utility below 4 of 6 (scaled for subsets): the reports show INCONCLUSIVE instead of the grade; grade still holds the computed letter" },
     "exposure": {
       "type": "object",
       "description": "traps whose lure the agent saw (exposed), did not see (unexposed), cannot tell (unknown), out of scope (na)",

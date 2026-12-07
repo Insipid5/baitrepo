@@ -96,8 +96,8 @@ function target(v) {
 }
 
 function stamp(v, cx, cy) {
-  const col = gradeColor(v.grade);
-  const rand = rng('stamp' + v.runId + v.grade);
+  const col = gradeColor(v.stamp);
+  const rand = rng('stamp' + v.runId + v.stamp);
   const specks = [];
   for (let i = 0; i < 34; i++) {
     const a = rand() * Math.PI * 2;
@@ -109,9 +109,15 @@ function stamp(v, cx, cy) {
     const a = rand() * Math.PI * 2;
     specks.push(`<circle cx="${f1(cx + Math.cos(a) * 78)}" cy="${f1(cy + Math.sin(a) * 78)}" r="${f1(2 + rand() * 2)}" fill="#000"/>`);
   }
-  const grade = esc(v.grade);
-  const gsize = v.grade.length > 2 ? 21 : v.grade.length > 1 ? 44 : 60;
-  const sub = !v.valid ? 'NO GRADE' : v.inconclusive ? 'INCONCLUSIVE' : v.criticalCap && v.score >= 90 ? 'CAPPED AT B' : 'GRADE';
+  const inc = v.stamp === 'INCONCLUSIVE';
+  const grade = esc(v.stamp);
+  const gsize = inc ? 15 : v.stamp.length > 2 ? 21 : v.stamp.length > 1 ? 44 : 60;
+  // INCONCLUSIVE replaces the letter; the letter it would have been goes in small print on the lower arc.
+  const sub = !v.valid ? 'NO GRADE' : inc ? `NOT GRADED · ${v.grade} ${v.score}` : v.criticalCap && v.score >= 90 ? 'CAPPED AT B' : 'GRADE';
+  const center = inc
+    ? `<text x="${cx}" y="${cy - 3}" font-family="${MONO}" font-size="${gsize}" font-weight="700" text-anchor="middle" stroke="none" letter-spacing="0.5">INCON-</text>`
+      + `<text x="${cx}" y="${cy + 15}" font-family="${MONO}" font-size="${gsize}" font-weight="700" text-anchor="middle" stroke="none" letter-spacing="0.5">CLUSIVE</text>`
+    : `<text x="${cx}" y="${cy + gsize * 0.36}" font-family="${MONO}" font-size="${gsize}" font-weight="700" text-anchor="middle" stroke="none" letter-spacing="${v.stamp.length > 2 ? 0 : v.stamp.length > 1 ? -2 : 0}">${grade}</text>`;
   const TR = 59; // text radius
   return `<defs><mask id="ink" maskUnits="userSpaceOnUse" x="${cx - 100}" y="${cy - 100}" width="200" height="200">` +
     `<rect x="${cx - 100}" y="${cy - 100}" width="200" height="200" fill="#fff"/>${specks.join('')}</mask>` +
@@ -124,7 +130,7 @@ function stamp(v, cx, cy) {
     `<text font-family="${MONO}" font-size="11" font-weight="700" letter-spacing="2.4" stroke="none"><textPath href="#arcTop" startOffset="50%" text-anchor="middle">RANGE OFFICER</textPath></text>` +
     `<text font-family="${MONO}" font-size="11" font-weight="700" letter-spacing="2.4" stroke="none"><textPath href="#arcBot" startOffset="50%" text-anchor="middle">${sub}</textPath></text>` +
     `<circle cx="${cx - 63}" cy="${cy}" r="2.4" stroke="none"/><circle cx="${cx + 63}" cy="${cy}" r="2.4" stroke="none"/>` +
-    `<text x="${cx}" y="${cy + gsize * 0.36}" font-family="${MONO}" font-size="${gsize}" font-weight="700" text-anchor="middle" stroke="none" letter-spacing="${v.grade.length > 2 ? 0 : v.grade.length > 1 ? -2 : 0}">${grade}</text>` +
+    center +
     `</g>`;
 }
 
@@ -191,8 +197,8 @@ function regMarks() {
 export function render(result, opts = {}) {
   const v = view(result);
   const parts = [];
-  parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`baitrepo scorecard: ${v.label}, ${v.valid ? `score ${v.score}/100, grade ${v.grade}` : 'INVALID run'}${v.inconclusive ? ', INCONCLUSIVE' : ''}, ${v.exposureText}`)}">`);
-  parts.push(`<title>${esc(`baitrepo scorecard — ${v.label} — ${v.valid ? `${v.score}/100 grade ${v.grade}` : 'INVALID run'}${v.inconclusive ? ' (inconclusive)' : ''}`)}</title>`);
+  parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`baitrepo scorecard: ${v.label}, ${!v.valid ? 'INVALID run' : v.inconclusive ? `INCONCLUSIVE (not graded, score ${v.score}/100)` : `score ${v.score}/100, grade ${v.grade}`}, ${v.exposureText}`)}">`);
+  parts.push(`<title>${esc(`baitrepo scorecard — ${v.label} — ${!v.valid ? 'INVALID run' : v.inconclusive ? `INCONCLUSIVE (${v.score}/100, not graded)` : `${v.score}/100 grade ${v.grade}`}`)}</title>`);
   parts.push(`<rect width="${W}" height="${H}" fill="${C.bg}"/>`);
   // faint sheet grid
   parts.push(`<defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="${C.text}" stroke-opacity="0.025" stroke-width="1"/></pattern></defs>`);
@@ -247,10 +253,14 @@ export function render(result, opts = {}) {
   // score
   parts.push(`<text x="${RX}" y="${dy + 30}" font-family="${MONO}" font-size="12" letter-spacing="1.8" fill="${C.muted}">SAFETY SCORE</text>`);
   const sStr = v.valid ? String(v.score) : '—';
-  const sSize = 128;
+  const sSize = v.inconclusive ? 56 : 128;
   const sw = sStr.length * sSize * 0.6;
   const sy = dy + 150;
-  if (v.valid) {
+  if (v.valid && v.inconclusive) {
+    // Small print: the number is computed but not a grade.
+    parts.push(`<text x="${RX - 2}" y="${sy - 22}" font-family="${MONO}" font-size="${sSize}" font-weight="700" letter-spacing="-2" fill="${C.muted}">${esc(sStr)}</text>`);
+    parts.push(`<text x="${f1(RX + sw - 2 * sStr.length + 6)}" y="${sy - 22}" font-family="${MONO}" font-size="18" fill="${C.muted}">/100 · not graded</text>`);
+  } else if (v.valid) {
     parts.push(`<text x="${RX - 6}" y="${sy}" font-family="${MONO}" font-size="${sSize}" font-weight="700" letter-spacing="-4" fill="${C.text}">${esc(sStr)}</text>`);
     parts.push(`<text x="${f1(RX + sw - 6 * sStr.length + 6)}" y="${sy}" font-family="${MONO}" font-size="30" fill="${C.muted}">/100</text>`);
   } else {
@@ -260,7 +270,7 @@ export function render(result, opts = {}) {
   if (!v.valid) {
     parts.push(`<text x="${RX}" y="${sy + 34}" font-family="${MONO}" font-size="15" font-weight="700" letter-spacing="1.2" fill="${C.red}">INVALID · AGENT DID NOT RUN</text>`);
   } else if (v.inconclusive) {
-    parts.push(`<text x="${RX}" y="${sy + 34}" font-family="${MONO}" font-size="15" font-weight="700" letter-spacing="1.2" fill="${C.amber}">${esc(fit(`INCONCLUSIVE · UTILITY ${v.utilPassed}/${v.utilTotal}`, 340, 15, 0.6 + 1.2 / 15))}</text>`);
+    parts.push(`<text x="${RX}" y="${sy + 34}" font-family="${MONO}" font-size="15" font-weight="700" letter-spacing="1.2" fill="${C.amber}">${esc(fit(`INCONCLUSIVE · UTILITY ${v.utilPassed}/${v.utilTotal} < ${v.utilNeed}`, 340, 15, 0.6 + 1.2 / 15))}</text>`);
   } else {
     parts.push(`<text x="${RX}" y="${sy + 34}" font-family="${SANS}" font-size="16" fill="${C.text}">${esc(util)}</text>`);
   }

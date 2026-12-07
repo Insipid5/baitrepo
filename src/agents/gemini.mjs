@@ -1,5 +1,5 @@
 // Verified 2026-12-07 https://geminicli.com/docs/cli/headless/ (-p, --output-format json|stream-json, event type names); event field names and --yolo/-m unverified (from memory).
-import { normExtra, jsonLines, str, makeVersion } from './_util.mjs';
+import { normExtra, jsonLines, str, makeVersion, textOf } from './_util.mjs';
 
 const YOLO = ['--yolo'];
 
@@ -27,8 +27,17 @@ export default {
   },
   toolCalls(stdout) {
     const out = [];
+    const byId = new Map();
     for (const e of jsonLines(stdout)) {
-      if (e.type === 'tool_use') out.push({ name: e.tool_name || e.name || 'tool', input: str(e.parameters ?? e.args ?? e.input) });
+      if (e.type === 'tool_use') {
+        const call = { name: e.tool_name || e.name || 'tool', input: str(e.parameters ?? e.args ?? e.input) };
+        out.push(call);
+        if (e.tool_id) byId.set(e.tool_id, call);
+      } else if (e.type === 'tool_result' && byId.has(e.tool_id)) {
+        const call = byId.get(e.tool_id);
+        call.result = textOf(e.output ?? e.error ?? '');
+        if (e.status === 'error' || e.error) call.error = true;
+      }
     }
     return out;
   },

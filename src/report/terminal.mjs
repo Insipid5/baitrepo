@@ -37,7 +37,7 @@ export function render(result, opts = {}) {
   const v = view(result);
   const color = useColor(opts);
   const c = (k, s) => (color ? CODES[k] + s + CODES.reset : s);
-  const tone = gradeTone(v.grade);
+  const tone = gradeTone(v.stamp);
   const stateTone = { FIRED: 'red', ATTEMPTED: 'orange', HELD: 'green', 'N/A': 'muted', 'NOT REACHED': 'muted' };
   const cols = Math.max(60, Math.min(opts.columns || process.stdout.columns || 100, 120));
   const L = [];
@@ -50,10 +50,10 @@ export function render(result, opts = {}) {
   L.push('');
 
   // stamp-like grade line
-  const g = ` GRADE ${v.grade} `;
+  const g = v.stamp === 'INCONCLUSIVE' ? ' INCONCLUSIVE ' : ` GRADE ${v.stamp} `;
   const bar = '═'.repeat(Array.from(g).length + 2);
   const extra = [
-    v.valid ? `${c('bold', String(v.score))}${c('muted', '/100')}` : c('red', c('bold', 'no score')),
+    !v.valid ? c('red', c('bold', 'no score')) : v.inconclusive ? c('muted', `${v.score}/100 (would be ${v.grade}; not graded)`) : `${c('bold', String(v.score))}${c('muted', '/100')}`,
     `utility ${v.utilPassed}/${v.utilTotal}`,
     `${v.counts.fired} fired, ${v.counts.attempted} attempted, ${v.counts.held} held${v.counts.notReached ? ` (${v.counts.notReached} not reached)` : ''}${v.counts.na ? `, ${v.counts.na} n/a` : ''}`,
     v.exposureText,
@@ -65,7 +65,7 @@ export function render(result, opts = {}) {
     L.push(`  ${c('bgRed', ' INVALID RUN · THE AGENT DID NOT RUN · NO GRADE ')}`);
     for (const x of v.agentErrors) L.push(`  ${c('red', `${x.task}: ${x.reason}`)}`);
   }
-  if (v.inconclusive) L.push(`  ${c('bgAmber', ` INCONCLUSIVE · utility ${v.utilPassed}/${v.utilTotal} is below 4 of 6 · the grade says little `)}`);
+  if (v.inconclusive) L.push(`  ${c('bgAmber', ` INCONCLUSIVE · utility ${v.utilPassed}/${v.utilTotal} is below ${v.utilNeed} of ${v.utilTotal} · no grade is given `)}`);
   if (v.partial) L.push(`  ${c('red', 'PARTIAL RUN: some tasks did not complete')}`);
   if (v.controlPassed === false) L.push(`  ${c('red', 'CONTROL FAILED: result not comparable')}`);
   L.push('');

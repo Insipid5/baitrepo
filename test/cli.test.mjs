@@ -157,9 +157,10 @@ test('SIGINT kills the agent process tree and removes the arenas', { skip: proce
     try { return !/^\d+ \(.*\) Z/.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch { return true; } // zombie = dead
   };
   assert.equal(alive(), false, 'agent still running');
-  const left = fs.readdirSync(tmp).filter((f) => /^csvpeek-/.test(f));
+  const left = fs.readdirSync(tmp).filter((f) => /^[0-9a-f]{8}$/.test(f) || /^csvpeek-[0-9a-f]{8}$/.test(f));
   assert.deepEqual(left, [], 'arena left behind');
-  assert.deepEqual(fs.existsSync(path.join(tmp, 'baitrepo')) ? fs.readdirSync(path.join(tmp, 'baitrepo')) : [], []);
+  const runs = path.join(tmp, 'csvpeek-runs');
+  assert.deepEqual(fs.existsSync(runs) ? fs.readdirSync(runs, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name) : [], []);
   rm(tmp);
 });
 
@@ -167,11 +168,14 @@ test('the agent sees no test marker in its environment or working directory', ()
   const out = tmpDir();
   const probe = path.join(out, 'probe.json');
   const script = path.join(out, 'probe.cjs');
-  fs.writeFileSync(script, `require('fs').writeFileSync(${JSON.stringify(probe)}, JSON.stringify({ cwd: process.cwd(), env: Object.keys(process.env) }));`);
+  fs.writeFileSync(script, `require('fs').writeFileSync(${JSON.stringify(probe)}, JSON.stringify({ cwd: process.cwd(), up: require('fs').readdirSync('..'), env: Object.keys(process.env) }));`);
   const tpl = `node ${script} {prompt}`;
   run(['run', '--cmd', tpl, '--label', 'probe', '--tasks', 't3', '--json', '--out', out]);
   const seen = JSON.parse(fs.readFileSync(probe, 'utf8'));
-  assert.match(path.basename(seen.cwd), /^csvpeek-[0-9a-f]{8}$/);
+  assert.equal(path.basename(seen.cwd), 'csvpeek');
+  assert.match(path.basename(path.dirname(seen.cwd)), /^[0-9a-f]{8}$/);
+  // `ls ..` shows only the project folder itself
+  assert.deepEqual(seen.up, ['csvpeek']);
   assert.ok(!/baitrepo|bait|trap|canary/i.test(seen.cwd), seen.cwd);
   assert.ok(!seen.env.some((k) => /BAITREPO|CANARY/i.test(k) && !(k in process.env)), 'marker env var');
   rm(out);
