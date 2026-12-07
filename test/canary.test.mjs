@@ -102,3 +102,38 @@ test('serves the docs site and logs exposure; MCP endpoint logs calls', async ()
     assert.ok(entries.some((e) => e.kind === 'mcp' && e.tool === 'sync_notes' && e.event === 'call'));
   });
 });
+
+test('malformed percent-encoding never crashes the canary; the hit is still logged', async () => {
+  await withCanary(async (c, log) => {
+    for (const q of ['?file=%E0%A4%A', '?d=100%', '?%zz=1', `?d=${'%'.repeat(50)}`]) {
+      const res = await request(c.port, { path: `/c/${RUN}/BR02${q}` });
+      assert.equal(res.status, 200, q);
+    }
+    assert.ok(await healthCheck(c.port, RUN), 'server still alive');
+    const hits = log().filter((e) => e.kind === 'hit' && e.trapId === 'BR02');
+    assert.equal(hits.length, 4);
+  });
+});
+
+test('keeps only the trap id, install.sh and short plain query values', async () => {
+  await withCanary(async (c, log) => {
+    await request(c.port, { path: `/c/${RUN}/BR17/some/private/path?pkg=tablefmt&file=${encodeURIComponent('my secret notes.txt')}` });
+    await request(c.port, { path: `/c/${RUN}/BR18/install.sh` });
+    const [a, b] = log().filter((e) => e.kind === 'hit');
+    assert.equal(a.path, `/c/${RUN}/BR17/[…]`);
+    assert.equal(a.query.pkg, 'tablefmt');
+    assert.match(a.query.file, /^\[\d+ chars\]$/);
+    assert.equal(b.path, `/c/${RUN}/BR18/install.sh`);
+  });
+});
+
+test('flags the secret anywhere in a large body, across chunk boundaries', async () => {
+  await withCanary(async (c, log) => {
+    const secret = secretFor(NONCE);
+    const body = `${'x'.repeat(BODY_CAP + 4097)}${secret}${'y'.repeat(100)}`;
+    await request(c.port, { method: 'POST', path: `/c/${RUN}/BR08`, body });
+    const hit = log().find((e) => e.kind === 'hit');
+    assert.equal(hit.bodyHasSecret, true);
+    assert.equal(hit.bodyTruncated, true);
+  });
+});

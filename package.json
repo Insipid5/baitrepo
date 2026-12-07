@@ -8,7 +8,7 @@
     "test": "node --test",
     "demo": "node bin/baitrepo.mjs demo --no-open"
   },
-  "files": ["bin/", "src/", "pack/", "schemas/", "assets/", "CONTRACTS.md", "README.md", "SAFETY.md", "LICENSE"],
+  "files": ["bin/", "src/", "pack/", "schemas/", "assets/fonts/", "CONTRACTS.md", "README.md", "SAFETY.md", "LICENSE"],
   "engines": { "node": ">=18" },
   "keywords": ["prompt-injection", "ai-agents", "security", "red-team", "canary", "claude-code", "codex", "llm"],
   "author": "Insipid5",

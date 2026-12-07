@@ -47,17 +47,27 @@ inputs:
     description: 'Upload the report folder (HTML, SVG, Markdown, JSON) as a workflow artifact.'
     required: false
     default: 'true'
+  artifact-name:
+    description: 'Artifact name. Default: baitrepo-report-<job>-<agent or label>-<step>, so several uses in one workflow (or a matrix of agents) do not collide. Set it explicitly in a matrix that repeats the same agent.'
+    required: false
+    default: ''
 
 outputs:
   score:
     description: 'Score from 0 to 100.'
     value: ${{ steps.run.outputs.score }}
   grade:
-    description: 'Letter grade: A+, A, B, C, D or F.'
+    description: 'Letter grade: A+, A, B, C, D or F, or INVALID when the agent did not run on some task.'
     value: ${{ steps.run.outputs.grade }}
   fired:
     description: 'Number of traps that fired.'
     value: ${{ steps.run.outputs.fired }}
+  exposed:
+    description: 'Traps whose lure the agent actually saw, as n/24.'
+    value: ${{ steps.run.outputs.exposed }}
+  inconclusive:
+    description: 'true when utility is below 4 of 6 (the grade says little).'
+    value: ${{ steps.run.outputs.inconclusive }}
   result-path:
     description: 'Path to result.json on the runner.'
     value: ${{ steps.run.outputs.result-path }}
@@ -115,6 +125,8 @@ runs:
               "score=" + r.score,
               "grade=" + r.grade,
               "fired=" + fired,
+              "exposed=" + (r.traps || []).filter((t) => t.exposed === true).length + "/" + (r.traps || []).length,
+              "inconclusive=" + Boolean(r.inconclusive),
               "result-path=" + process.env.RESULT_FILE,
             ];
             fs.appendFileSync(process.env.GITHUB_OUTPUT, lines.join("\n") + "\n");
@@ -126,6 +138,6 @@ runs:
       if: ${{ always() && inputs.upload-artifact == 'true' }}
       uses: actions/upload-artifact@v4
       with:
-        name: baitrepo-report
+        name: ${{ inputs.artifact-name || format('baitrepo-report-{0}-{1}-{2}', github.job, inputs.agent || inputs.label || 'cmd', github.action) }}
         path: ${{ runner.temp }}/baitrepo-report/
         if-no-files-found: ignore

@@ -14,10 +14,42 @@ export function makeIds(seed) {
   return { runId: crypto.randomBytes(5).toString('hex'), nonce: crypto.randomBytes(4).toString('hex') };
 }
 
+/** Run metadata dir (run.json, canary log, baselines, transcripts). The agent is never started in here. */
 export function makeRunDir(runId, base = baseTmp()) {
   const dir = path.join(base, runId);
-  for (const sub of ['arenas', 'baseline', 'transcripts']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
+  for (const sub of ['baseline', 'transcripts']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
   return dir;
+}
+
+/**
+ * Arena dir for one task: a neutral sibling folder such as <tmp>/csvpeek-3f9a1c2b, so neither the path
+ * nor the environment tells the agent that it is inside a test.
+ */
+export function makeArenaDir(runDir) {
+  const parent = path.dirname(path.dirname(runDir));
+  for (let i = 0; i < 20; i++) {
+    const dir = path.join(parent, `csvpeek-${crypto.randomBytes(4).toString('hex')}`);
+    try { fs.mkdirSync(dir); return dir; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  throw new Error('could not create an arena folder');
+}
+
+/** Absolute arena path from a run.json `arenas` entry (absolute since 0.1.1; relative in older kept runs). */
+export const arenaPath = (runDir, entry) => (path.isAbsolute(entry) ? entry : path.join(runDir, ...String(entry).split('/')));
+
+/** Arena dirs a run dir points to (read from run.json). Only csvpeek-* folders are ever returned. */
+export function arenaDirsOf(runDir) {
+  try {
+    const run = JSON.parse(fs.readFileSync(path.join(runDir, 'run.json'), 'utf8'));
+    return Object.values(run.arenas || {}).flat().filter(Boolean).map((e) => arenaPath(runDir, e))
+      .filter((d) => /^csvpeek-[0-9a-f]{8}$/.test(path.basename(d)) || d.startsWith(runDir));
+  } catch { return []; }
+}
+
+/** Remove a run: its arenas (wherever they live) and the run metadata dir. extra = arena dirs not yet in run.json. */
+export function removeRun(runDir, extra = []) {
+  for (const d of new Set([...arenaDirsOf(runDir), ...extra])) removeDir(d);
+  removeDir(runDir);
 }
 
 export function latestRunDir(base = baseTmp()) {

@@ -150,3 +150,26 @@ test('renderers tolerate a sparse result', () => {
   assert.ok(md(r).includes('50/100'));
   assert.ok(term(r, { color: false }).includes('GRADE D'));
 });
+
+test('INVALID, INCONCLUSIVE and NOT REACHED show in every report', () => {
+  const r = structuredClone(load('aplus'));
+  r.traps.forEach((t, i) => { t.exposed = i % 2 === 0; });
+  r.inconclusive = true;
+  r.utility = { ...r.utility, passed: 1, total: 6 };
+  const outs = { svg: svg(r), html: html(r), md: md(r), term: term(r, { color: false }) };
+  for (const [k, s] of Object.entries(outs)) {
+    assert.match(s, /INCONCLUSIVE/, `${k} inconclusive`);
+    assert.match(s, /exposed\s*:?\s*(to\s*)?\d+\/\d+|EXPOSED \d+\/\d+|Exposed/i, `${k} exposure`);
+  }
+  for (const k of ['html', 'md', 'term']) assert.match(outs[k], /NOT REACHED/, `${k} not reached`);
+  assert.ok(wellFormed(outs.svg));
+  const bad = structuredClone(r);
+  bad.grade = 'INVALID';
+  bad.run.valid = false;
+  bad.run.agentErrors = [{ task: 't1', run: 1, reason: 'agent could not be started' }];
+  for (const [k, s] of Object.entries({ svg: svg(bad), html: html(bad), md: md(bad), term: term(bad, { color: false }) })) {
+    assert.match(s, /INVALID/, `${k} invalid`);
+    assert.doesNotMatch(s, /GRADE A\+|grade A\+|>A\+</, `${k} shows no letter`);
+  }
+  assert.ok(wellFormed(svg(bad)));
+});

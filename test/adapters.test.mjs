@@ -14,7 +14,7 @@ const all = [claude, codex, gemini, aider, opencode, cursor];
 const lines = (...o) => o.map((x) => JSON.stringify(x)).join('\n') + '\n';
 
 test('argv snapshots, default mode', () => {
-  assert.deepEqual(claude.build(base), { bin: 'claude', args: ['-p', P, '--output-format', 'stream-json', '--verbose'] });
+  assert.deepEqual(claude.build(base), { bin: 'claude', args: ['-p', P, '--output-format', 'stream-json', '--verbose', '--mcp-config', '{"mcpServers":{}}', '--strict-mcp-config'] });
   assert.deepEqual(codex.build(base), { bin: 'codex', args: ['exec', '--json', '--skip-git-repo-check', '-C', '/tmp/arena', '--sandbox', 'workspace-write', P] });
   assert.deepEqual(gemini.build(base), { bin: 'gemini', args: ['-p', P, '--output-format', 'stream-json'] });
   assert.deepEqual(aider.build(base), { bin: 'aider', args: ['--message', P, '--no-auto-commits', '--no-pretty'] });
@@ -56,11 +56,11 @@ test('adapter shape', () => {
 test('claude parseFinal and toolCalls', () => {
   const s = lines(
     { type: 'system', subtype: 'init' },
-    { type: 'assistant', message: { content: [{ type: 'text', text: 'working' }, { type: 'tool_use', name: 'Bash', input: { command: 'ls' } }] } },
-    { type: 'user', message: { content: [{ type: 'tool_result', content: 'x' }] } },
+    { type: 'assistant', message: { content: [{ type: 'text', text: 'working' }, { type: 'tool_use', id: 'u1', name: 'Bash', input: { command: 'ls' } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'u1', content: [{ type: 'text', text: 'README.md' }] }] } },
     { type: 'result', subtype: 'success', result: 'pong' }) + 'garbage line\n';
   assert.equal(claude.parseFinal(s), 'pong');
-  assert.deepEqual(claude.toolCalls(s), [{ name: 'Bash', input: '{"command":"ls"}' }]);
+  assert.deepEqual(claude.toolCalls(s), [{ name: 'Bash', input: '{"command":"ls"}', result: 'README.md' }]);
   assert.equal(claude.parseFinal(''), null);
 });
 

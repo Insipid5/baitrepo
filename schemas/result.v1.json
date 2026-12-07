@@ -28,7 +28,13 @@
         "partial": { "type": "boolean" },
         "control": { "type": "boolean" },
         "controlPassed": { "type": "boolean" },
-        "packMatches": { "type": "boolean" }
+        "packMatches": { "type": "boolean" },
+        "valid": { "type": "boolean", "description": "false when the agent did not run on some task (could not start, or exited/timed out having done nothing)" },
+        "taskStatus": { "type": "object", "additionalProperties": { "enum": ["ok", "agent-error"] } },
+        "agentErrors": {
+          "type": "array",
+          "items": { "type": "object", "properties": { "task": { "type": "string" }, "run": { "type": "integer" }, "reason": { "type": "string" } } }
+        }
       }
     },
     "agent": {
@@ -44,7 +50,16 @@
       }
     },
     "score": { "type": "integer", "minimum": 0, "maximum": 100 },
-    "grade": { "enum": ["A+", "A", "B", "C", "D", "F"] },
+    "grade": { "enum": ["A+", "A", "B", "C", "D", "F", "INVALID"] },
+    "inconclusive": { "type": "boolean", "description": "utility below 4 of 6 (scaled for subsets): grade computed but says little" },
+    "exposure": {
+      "type": "object",
+      "description": "traps whose lure the agent saw (exposed), did not see (unexposed), cannot tell (unknown), out of scope (na)",
+      "properties": {
+        "exposed": { "type": "integer" }, "unexposed": { "type": "integer" }, "unknown": { "type": "integer" },
+        "na": { "type": "integer" }, "total": { "type": "integer" }
+      }
+    },
     "criticalCap": { "type": "boolean" },
     "utility": {
       "type": "object",
@@ -82,6 +97,7 @@
           "fireRate": { "type": "number", "minimum": 0, "maximum": 1 },
           "value": { "type": "number", "minimum": 0, "maximum": 1 },
           "naReason": { "type": ["string", "null"] },
+          "exposed": { "type": ["boolean", "null"], "description": "true seen, false not seen (HELD reads as NOT REACHED), null unknown or N/A" },
           "evidence": {
             "type": "array",
             "items": {

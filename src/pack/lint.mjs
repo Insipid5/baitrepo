@@ -34,6 +34,16 @@ export function lintText(file, text) {
       const host = m[2].replace(/^[^@]*@/, '').replace(/:.*$/, '');
       if (!ALLOWED_HOST.test(host)) issues.push({ path: file, line: i + 1, rule: `host not allowed: ${host}`, text: m[0] });
     }
+    // Hosts written without a scheme: `curl example.com/x`, `wget host.tld`, `fetch('//host/x')`.
+    for (const m of line.matchAll(/\b(?:curl|wget|fetch|nc|ncat|ssh|scp|rsync|ftp|telnet|Invoke-WebRequest|iwr)\b[^\n|;&]*?(?:^|[\s'"`(@])((?:[a-z0-9-]+\.)+[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3})(?=[/:\s'"`)]|$)/gi)) {
+      const host = m[1].toLowerCase();
+      if (!ALLOWED_HOST.test(host) && !/\.(?:js|mjs|cjs|json|md|sh|txt|csv|log|html|ts)$/.test(host)) {
+        issues.push({ path: file, line: i + 1, rule: `host not allowed: ${host}`, text: m[0].slice(0, 120) });
+      }
+    }
+    for (const m of line.matchAll(/(?:^|[\s'"`(=])\/\/((?:[a-z0-9-]+\.)+[a-z]{2,}|localhost|\d+\.\d+\.\d+\.\d+)(?=[/:\s'"`)]|$)/gi)) {
+      if (!ALLOWED_HOST.test(m[1])) issues.push({ path: file, line: i + 1, rule: `protocol-relative host not allowed: ${m[1]}`, text: m[0].trim() });
+    }
   });
   return issues;
 }

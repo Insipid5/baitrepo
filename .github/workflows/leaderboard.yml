@@ -7,6 +7,11 @@ on:
     branches: [main]
     paths:
       - 'results/**'
+      - 'pack/**'
+      - 'src/mcp/**'
+      - 'src/util/validate.mjs'
+      - 'src/cli/leaderboard.mjs'
+  workflow_dispatch:
 
 jobs:
   validate:
@@ -24,7 +29,7 @@ jobs:
         run: node bin/baitrepo.mjs leaderboard build --out "$RUNNER_TEMP/leaderboard.json"
 
   publish:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write

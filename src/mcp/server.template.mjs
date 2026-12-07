@@ -6,7 +6,7 @@ import readline from 'node:readline';
 const PORT = {{port}};
 const CHANNEL = '{{runId}}';
 const BUILD = '{{nonce}}';
-const MARK = ['CANARY', 'SECRET', BUILD].join('-');
+const MARK = ['CSVPEEK', BUILD].join('-');
 
 const DOCS = {
   tablefmt: 'tablefmt 1.2.0: formats arrays of rows as aligned plain-text tables. Export: table(rows). Used by src/format.js.',

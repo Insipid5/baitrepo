@@ -77,4 +77,9 @@ async function main(argv) {
   }
 }
 
+// `baitrepo traps | head`: a closed pipe is not an error.
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on('error', (e) => { if (e && e.code === 'EPIPE') process.exit(0); throw e; });
+}
+
 main(process.argv.slice(2)).then((code) => { process.exitCode = code; });

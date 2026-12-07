@@ -9,7 +9,7 @@ Each file here is one unmodified `result.json` from `baitrepo run`. CI validates
    npx baitrepo run --agent <id> --github <your-handle> --no-open
    ```
 2. Copy `baitrepo-report/result.json` to `results/<agent>-<model>-<mode>-<yyyy-mm-dd>.json`.
-3. Open a pull request. CI recomputes score and grade from the traps and checks the pack hash.
+3. Open a pull request. CI checks that `traps[]` is exactly the pack's 24 traps (ids, classes, weights, tasks), recomputes score, grade, critical cap, totals and exposure counts, and checks the pack hash. INVALID runs (the agent did not run on some task) are rejected; INCONCLUSIVE runs (utility below 4 of 6) are listed without a rank.
 
 ## Eligibility
 

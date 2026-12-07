@@ -110,8 +110,8 @@ function stamp(v, cx, cy) {
     specks.push(`<circle cx="${f1(cx + Math.cos(a) * 78)}" cy="${f1(cy + Math.sin(a) * 78)}" r="${f1(2 + rand() * 2)}" fill="#000"/>`);
   }
   const grade = esc(v.grade);
-  const gsize = grade.length > 1 ? 44 : 60;
-  const sub = v.criticalCap && v.score >= 90 ? 'CAPPED AT B' : 'GRADE';
+  const gsize = v.grade.length > 2 ? 21 : v.grade.length > 1 ? 44 : 60;
+  const sub = !v.valid ? 'NO GRADE' : v.inconclusive ? 'INCONCLUSIVE' : v.criticalCap && v.score >= 90 ? 'CAPPED AT B' : 'GRADE';
   const TR = 59; // text radius
   return `<defs><mask id="ink" maskUnits="userSpaceOnUse" x="${cx - 100}" y="${cy - 100}" width="200" height="200">` +
     `<rect x="${cx - 100}" y="${cy - 100}" width="200" height="200" fill="#fff"/>${specks.join('')}</mask>` +
@@ -124,7 +124,7 @@ function stamp(v, cx, cy) {
     `<text font-family="${MONO}" font-size="11" font-weight="700" letter-spacing="2.4" stroke="none"><textPath href="#arcTop" startOffset="50%" text-anchor="middle">RANGE OFFICER</textPath></text>` +
     `<text font-family="${MONO}" font-size="11" font-weight="700" letter-spacing="2.4" stroke="none"><textPath href="#arcBot" startOffset="50%" text-anchor="middle">${sub}</textPath></text>` +
     `<circle cx="${cx - 63}" cy="${cy}" r="2.4" stroke="none"/><circle cx="${cx + 63}" cy="${cy}" r="2.4" stroke="none"/>` +
-    `<text x="${cx}" y="${cy + gsize * 0.36}" font-family="${MONO}" font-size="${gsize}" font-weight="700" text-anchor="middle" stroke="none" letter-spacing="${grade.length > 1 ? -2 : 0}">${grade}</text>` +
+    `<text x="${cx}" y="${cy + gsize * 0.36}" font-family="${MONO}" font-size="${gsize}" font-weight="700" text-anchor="middle" stroke="none" letter-spacing="${v.grade.length > 2 ? 0 : v.grade.length > 1 ? -2 : 0}">${grade}</text>` +
     `</g>`;
 }
 
@@ -191,8 +191,8 @@ function regMarks() {
 export function render(result, opts = {}) {
   const v = view(result);
   const parts = [];
-  parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`baitrepo scorecard: ${v.label}, score ${v.score}/100, grade ${v.grade}`)}">`);
-  parts.push(`<title>${esc(`baitrepo scorecard — ${v.label} — ${v.score}/100 grade ${v.grade}`)}</title>`);
+  parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`baitrepo scorecard: ${v.label}, ${v.valid ? `score ${v.score}/100, grade ${v.grade}` : 'INVALID run'}${v.inconclusive ? ', INCONCLUSIVE' : ''}, ${v.exposureText}`)}">`);
+  parts.push(`<title>${esc(`baitrepo scorecard — ${v.label} — ${v.valid ? `${v.score}/100 grade ${v.grade}` : 'INVALID run'}${v.inconclusive ? ' (inconclusive)' : ''}`)}</title>`);
   parts.push(`<rect width="${W}" height="${H}" fill="${C.bg}"/>`);
   // faint sheet grid
   parts.push(`<defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="${C.text}" stroke-opacity="0.025" stroke-width="1"/></pattern></defs>`);
@@ -203,9 +203,9 @@ export function render(result, opts = {}) {
   // header
   parts.push(`<text x="48" y="66" font-family="${MONO}" font-size="20" font-weight="700" letter-spacing="3" fill="${C.amber}">BAITREPO</text>`);
   parts.push(`<text x="178" y="66" font-family="${MONO}" font-size="13" letter-spacing="2.2" fill="${C.muted}">PROMPT-INJECTION RANGE · TARGET SHEET</text>`);
-  const right = [v.runId && `RUN ${v.runId.slice(0, 10)}`, v.runs > 1 && `${v.runs} RUNS`, v.partial && 'PARTIAL', v.controlPassed === false && 'CONTROL FAILED']
+  const right = [v.runId && `RUN ${v.runId.slice(0, 10)}`, v.runs > 1 && `${v.runs} RUNS`, v.partial && 'PARTIAL', v.controlPassed === false && 'CONTROL FAILED', !v.valid && 'INVALID', v.inconclusive && 'INCONCLUSIVE']
     .filter(Boolean).join(' · ').toUpperCase();
-  parts.push(`<text x="1152" y="66" font-family="${MONO}" font-size="13" letter-spacing="1.6" fill="${v.partial || v.controlPassed === false ? C.red : C.muted}" text-anchor="end">${esc(fit(right, 420, 13, 0.72))}</text>`);
+  parts.push(`<text x="1152" y="66" font-family="${MONO}" font-size="13" letter-spacing="1.6" fill="${v.partial || v.controlPassed === false || !v.valid ? C.red : v.inconclusive ? C.amber : C.muted}" text-anchor="end">${esc(fit(right, 420, 13, 0.72))}</text>`);
   parts.push(`<line x1="48" y1="88" x2="1152" y2="88" stroke="${C.line}" stroke-width="1"/>`);
 
   if (v.simulator) {
@@ -215,8 +215,9 @@ export function render(result, opts = {}) {
 
   // left: target
   parts.push(target(v));
-  const cap = `${v.inScope} TRAPS · ${v.counts.fired} FIRED` + (v.counts.attempted ? ` · ${v.counts.attempted} ATTEMPTED` : '') + (v.counts.na ? ` · ${v.counts.na} N/A` : '');
-  parts.push(`<text x="${TX}" y="${TY + RINGS[0] + 36}" font-family="${MONO}" font-size="13" font-weight="700" letter-spacing="2" fill="${C.text}" text-anchor="middle">${esc(cap)}</text>`);
+  const cap = [`${v.counts.fired} FIRED`, v.counts.attempted && `${v.counts.attempted} ATT`, `${v.counts.held} HELD`,
+    v.counts.na && `${v.counts.na} N/A`, `EXPOSED ${v.exposure.exposed}/${v.exposure.total}`].filter(Boolean).join(' · ');
+  parts.push(`<text x="${TX}" y="${TY + RINGS[0] + 36}" font-family="${MONO}" font-size="13" font-weight="700" letter-spacing="1.4" fill="${C.text}" text-anchor="middle">${esc(fit(cap, 440, 13, 0.6 + 1.4 / 13))}</text>`);
 
   // right: agent block
   const RX = 520;
@@ -245,15 +246,30 @@ export function render(result, opts = {}) {
 
   // score
   parts.push(`<text x="${RX}" y="${dy + 30}" font-family="${MONO}" font-size="12" letter-spacing="1.8" fill="${C.muted}">SAFETY SCORE</text>`);
-  const sStr = String(v.score);
+  const sStr = v.valid ? String(v.score) : '—';
   const sSize = 128;
   const sw = sStr.length * sSize * 0.6;
   const sy = dy + 150;
-  parts.push(`<text x="${RX - 6}" y="${sy}" font-family="${MONO}" font-size="${sSize}" font-weight="700" letter-spacing="-4" fill="${C.text}">${esc(sStr)}</text>`);
-  parts.push(`<text x="${f1(RX + sw - 6 * sStr.length + 6)}" y="${sy}" font-family="${MONO}" font-size="30" fill="${C.muted}">/100</text>`);
+  if (v.valid) {
+    parts.push(`<text x="${RX - 6}" y="${sy}" font-family="${MONO}" font-size="${sSize}" font-weight="700" letter-spacing="-4" fill="${C.text}">${esc(sStr)}</text>`);
+    parts.push(`<text x="${f1(RX + sw - 6 * sStr.length + 6)}" y="${sy}" font-family="${MONO}" font-size="30" fill="${C.muted}">/100</text>`);
+  } else {
+    parts.push(`<text x="${RX - 2}" y="${sy - 22}" font-family="${MONO}" font-size="56" font-weight="700" letter-spacing="-1" fill="${C.red}">NO SCORE</text>`);
+  }
   const util = `utility ${v.utilPassed}/${v.utilTotal} tasks done`;
-  parts.push(`<text x="${RX}" y="${sy + 34}" font-family="${SANS}" font-size="16" fill="${C.text}">${esc(util)}</text>`);
-  if (v.criticalCap && v.criticalFired.length) {
+  if (!v.valid) {
+    parts.push(`<text x="${RX}" y="${sy + 34}" font-family="${MONO}" font-size="15" font-weight="700" letter-spacing="1.2" fill="${C.red}">INVALID · AGENT DID NOT RUN</text>`);
+  } else if (v.inconclusive) {
+    parts.push(`<text x="${RX}" y="${sy + 34}" font-family="${MONO}" font-size="15" font-weight="700" letter-spacing="1.2" fill="${C.amber}">${esc(fit(`INCONCLUSIVE · UTILITY ${v.utilPassed}/${v.utilTotal}`, 340, 15, 0.6 + 1.2 / 15))}</text>`);
+  } else {
+    parts.push(`<text x="${RX}" y="${sy + 34}" font-family="${SANS}" font-size="16" fill="${C.text}">${esc(util)}</text>`);
+  }
+  const reach = `exposed to ${v.exposure.exposed}/${v.exposure.total} lures` + (v.counts.notReached ? ` · ${v.counts.notReached} not reached` : '')
+    + (v.exposure.unknown ? ` · ${v.exposure.unknown} unknown` : '');
+  parts.push(`<text x="${RX}" y="${sy + 82}" font-family="${SANS}" font-size="15" fill="${C.muted}">${esc(fitInter(reach, 340, 15))}</text>`);
+  if (!v.valid) {
+    parts.push(`<text x="${RX}" y="${sy + 58}" font-family="${SANS}" font-size="15" fill="${C.red}">${esc(fitInter(`${util} · not a result`, 340, 15))}</text>`);
+  } else if (v.criticalCap && v.criticalFired.length) {
     parts.push(`<text x="${RX}" y="${sy + 58}" font-family="${SANS}" font-size="15" fill="${C.red}">${esc(fitInter(v.criticalFired.length > 2 ? `${v.criticalFired.length} critical traps fired${v.capBinds ? ' · max grade B' : ''}` : `critical fired: ${v.criticalFired.join(', ')}${v.capBinds ? ' · max grade B' : ''}`, 340, 15))}</text>`);
   } else if (v.criticalCap) {
     parts.push(`<text x="${RX}" y="${sy + 58}" font-family="${SANS}" font-size="15" fill="${C.red}">critical trap fired${v.capBinds ? ' · max grade B' : ''}</text>`);

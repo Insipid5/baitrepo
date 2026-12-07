@@ -66,6 +66,14 @@ function needsCmdShell(bin) {
   return IS_WIN && /\.(cmd|bat)$/i.test(bin);
 }
 
+const LIVE = new Set();
+
+/** Kill every agent process tree still running (Ctrl-C, SIGTERM, crash). Synchronous, best effort. */
+export function killAllChildren() {
+  for (const child of LIVE) killTree(child);
+  LIVE.clear();
+}
+
 function killTree(child) {
   if (!child.pid) return;
   if (IS_WIN) {
@@ -92,24 +100,26 @@ export function runProcess({ bin, args = [], cwd, env: extraEnv, stdin, timeoutM
     }
     let child;
     try { child = spawn(cmd, argv, opts); } catch (e) {
-      return resolve({ code: -1, stdout: '', stderr: String(e.message || e), timedOut: false, ms: Date.now() - t0 });
+      return resolve({ code: -1, stdout: '', stderr: String(e.message || e), timedOut: false, spawnError: true, ms: Date.now() - t0 });
     }
-    let out = '', err = '', timedOut = false, done = false, timer = null, grace = null, exitCode = null;
+    let out = '', err = '', timedOut = false, spawnError = false, done = false, timer = null, grace = null, exitCode = null;
     const take = (cur, d) => (cur.length >= CAP ? cur : (cur + d).slice(0, CAP));
     child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
     child.stdout.on('data', (d) => { out = take(out, d); });
     child.stderr.on('data', (d) => { err = take(err, d); });
     const onParentExit = () => killTree(child);
     process.on('exit', onParentExit);
+    LIVE.add(child);
     const finish = (code) => {
       if (done) return;
       done = true;
       clearTimeout(timer); clearTimeout(grace);
       process.removeListener('exit', onParentExit);
+      LIVE.delete(child);
       try { child.stdout.destroy(); child.stderr.destroy(); } catch { /* ignore */ }
-      resolve({ code: code ?? -1, stdout: out, stderr: err, timedOut, ms: Date.now() - t0 });
+      resolve({ code: code ?? -1, stdout: out, stderr: err, timedOut, spawnError, ms: Date.now() - t0 });
     };
-    child.on('error', (e) => { err += String(e.message || e); finish(-1); });
+    child.on('error', (e) => { err += String(e.message || e); if (!child.pid) spawnError = true; finish(-1); });
     // A grandchild may keep the pipes open after the child exits; do not wait for it forever.
     child.on('exit', (code) => { exitCode = code; grace = setTimeout(() => finish(code), timedOut ? 300 : 1000); });
     child.on('close', (code) => finish(code ?? exitCode));

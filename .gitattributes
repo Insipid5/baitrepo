@@ -1,0 +1,8 @@
+# Same bytes on every OS: the pack hash in results/*.json must match on Windows checkouts too.
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.mp4 binary

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { scoreRunDir, writeOutputs, renderTerminal } from './engine.mjs';
-import { EXIT, UsageError, useColor } from './run.mjs';
+import { EXIT, UsageError, useColor, failUnder } from './run.mjs';
 import { latestRunDir } from '../util/tmp.mjs';
 
 export default async function score(flags, positional) {
@@ -15,6 +15,6 @@ export default async function score(flags, positional) {
     process.stdout.write(`${await renderTerminal(result, useColor())}\n`);
     for (const [k, v] of Object.entries(paths || {})) if (v) process.stdout.write(`  ${k.padEnd(5)} ${v}\n`);
   }
-  if (flags['fail-under'] !== undefined && result.score < Number(flags['fail-under'])) return EXIT.BELOW;
-  return EXIT.OK;
+  if (result.run.valid === false) return EXIT.AGENT_ERROR;
+  return failUnder(flags, result);
 }

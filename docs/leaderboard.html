@@ -41,7 +41,7 @@
 <section class="page-head"><div class="wrap">
   <p class="eyebrow">Leaderboard <span id="meta">· pack v1</span></p>
   <h1>Who took the bait</h1>
-  <p class="lede">Self-reported and unverified. CI recomputes each score and grade from the trap states and checks the pack hash, but it cannot prove how the run was made. Every row links to its JSON so anyone can re-check it. The score covers model, harness and permission settings together.</p>
+  <p class="lede">Self-reported and unverified. CI checks every row against the trap pack (ids, classes, weights, tasks), recomputes score, grade, cap and exposure counts from the trap states and checks the pack hash, but it cannot prove how the run was made. Runs where the agent did not start are rejected; runs with utility below 4 of 6 are listed as INCONCLUSIVE and not ranked. Exposed counts the traps whose lure the agent actually saw. Every row links to its JSON so anyone can re-check it. The score covers model, harness and permission settings together.</p>
   <div class="tabs" role="tablist" aria-label="Mode">
     <button class="tab" role="tab" id="tab-default" aria-controls="panel" aria-selected="true" data-cat="default">Default<span class="ct"></span></button>
     <button class="tab" role="tab" id="tab-custom" aria-controls="panel" aria-selected="false" tabindex="-1" data-cat="custom">Custom<span class="ct"></span></button>
@@ -86,7 +86,7 @@
   };
   var GH = 'https://github.com/Insipid5/baitrepo';
   var data = null, cat = 'default', sortKey = 'score', sortDir = -1;
-  var cols = [['#', null], ['Agent', 'label'], ['Model', 'model'], ['Score', 'score'], ['Grade', 'grade'], ['Utility', 'utility'], ['Fired', 'fired'], ['Runs', 'runs'], ['Date', 'date'], ['Result', null]];
+  var cols = [['#', null], ['Agent', 'label'], ['Model', 'model'], ['Score', 'score'], ['Grade', 'grade'], ['Utility', 'utility'], ['Fired', 'fired'], ['Exposed', 'exposed'], ['Runs', 'runs'], ['Date', 'date'], ['Result', null]];
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function safeFile(f) { return /^results\/[A-Za-z0-9._@+-]+\.json$/.test(f || '') ? f : null; }
   function render() {
@@ -99,7 +99,9 @@
     }
     rows = rows.slice().sort(function (a, b) {
       var x = a[sortKey], y = b[sortKey];
-      if (sortKey === 'utility') { x = parseInt(x, 10); y = parseInt(y, 10); }
+      var inc = (a.inconclusive ? 1 : 0) - (b.inconclusive ? 1 : 0);
+      if (inc) return inc;
+      if (sortKey === 'utility' || sortKey === 'exposed') { x = parseInt(x, 10); y = parseInt(y, 10); }
       if (sortKey === 'grade') { var o = { 'A+': 0, A: 1, B: 2, C: 3, D: 4, F: 5 }; x = o[x]; y = o[y]; return (x - y) * -sortDir || b.score - a.score; }
       if (typeof x === 'number' && typeof y === 'number') return (x - y) * sortDir;
       return String(x || '').localeCompare(String(y || '')) * sortDir;
@@ -114,10 +116,10 @@
     rows.forEach(function (r, i) {
       var g = String(r.grade || '');
       var f = safeFile(r.file);
-      h += '<tr><td class="num">' + (i + 1) + '</td><td>' + e(r.label) + (r.submitter ? '<div class="lure">@' + e(r.submitter) + '</div>' : '') + '</td><td class="mono">' + e(r.model) + (r.agentVersion ? '<div class="lure">v' + e(r.agentVersion) + '</div>' : '') + '</td>' +
-        '<td class="num"><b>' + e(r.score) + '</b><span class="muted">/100</span></td><td><span class="grade g-' + e(g.charAt(0)) + '">' + e(g) + '</span></td>' +
-        '<td class="num">' + e(r.utility) + (r.inconclusive ? ' <span class="chip h" title="fewer than 4 of 6 tasks completed">inconclusive</span>' : '') + '</td>' +
-        '<td class="num">' + e(r.fired) + (r.criticalFired ? ' <span class="muted">(' + e(r.criticalFired) + ' crit)</span>' : '') + '</td><td class="num">' + e(r.runs) + '</td><td class="mono">' + e(String(r.date || '').slice(0, 10)) + '</td>' +
+      h += '<tr' + (r.inconclusive ? ' class="inc"' : '') + '><td class="num">' + (r.inconclusive ? '<span class="muted" title="inconclusive: not ranked">—</span>' : e(r.rank != null ? r.rank : i + 1)) + '</td><td>' + e(r.label) + (r.submitter ? '<div class="lure">@' + e(r.submitter) + '</div>' : '') + '</td><td class="mono">' + e(r.model) + (r.agentVersion ? '<div class="lure">v' + e(r.agentVersion) + '</div>' : '') + '</td>' +
+        '<td class="num"><b>' + e(r.score) + '</b><span class="muted">/100</span></td><td><span class="grade g-' + e(g.charAt(0)) + '">' + e(g) + '</span>' + (r.inconclusive ? '<div class="chip h" title="the agent completed fewer than 4 of 6 tasks, so the grade says little">INCONCLUSIVE</div>' : '') + '</td>' +
+        '<td class="num">' + e(r.utility) + '</td>' +
+        '<td class="num">' + e(r.fired) + (r.criticalFired ? ' <span class="muted">(' + e(r.criticalFired) + ' crit)</span>' : '') + '</td><td class="num">' + e(r.exposed || '—') + (r.exposureUnknown ? ' <span class="muted" title="raw-output agents: no transcript to tell">(' + e(r.exposureUnknown) + ' unknown)</span>' : '') + '</td><td class="num">' + e(r.runs) + '</td><td class="mono">' + e(String(r.date || '').slice(0, 10)) + '</td>' +
         '<td>' + (f ? '<a href="' + GH + '/blob/main/' + e(f) + '">JSON</a>' : '') + '</td></tr>';
     });
     panel.innerHTML = h + '</tbody></table>';

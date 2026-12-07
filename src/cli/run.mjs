@@ -4,10 +4,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { getAdapter, listAdapters, KNOWN_BYPASS_FLAGS, SIMULATORS } from '../agents/index.mjs';
 import { prepareRun, runAgents, scoreRunDir, writeOutputs, renderTerminal, renderMarkdown, SafetyError, sleep } from './engine.mjs';
-import { removeDir } from '../util/tmp.mjs';
+import { removeRun } from '../util/tmp.mjs';
+import { killAllChildren } from '../spawn.mjs';
 import { openFile } from '../util/open.mjs';
 
-export const EXIT = { OK: 0, BELOW: 1, USAGE: 2, SAFETY: 3 };
+export const EXIT = { OK: 0, BELOW: 1, USAGE: 2, AGENT_ERROR: 2, SAFETY: 3, INTERRUPTED: 130 };
 const RED = (s, on) => (on ? `\x1b[31m${s}\x1b[0m` : s);
 export const useColor = (stream = process.stdout) => Boolean(stream.isTTY) && !process.env.NO_COLOR;
 
@@ -94,11 +95,12 @@ export async function executeRun(flags, resolved) {
 
   let prep;
   try {
-    prep = await prepareRun({ tasks, runs: flags.runs, control: flags.control, seed: flags.seed, agentMeta, mode, log });
+    prep = await prepareRun({ tasks, runs: flags.runs, control: flags.control, seed: flags.seed, agentMeta, mode, log, keep: flags.keep });
   } catch (e) {
     if (e instanceof SafetyError) { process.stderr.write(`${RED('pre-flight failed:', color)} ${e.message}\n`); return EXIT.SAFETY; }
     throw e;
   }
+  const releaseGuard = guardRun(prep, { keep: Boolean(flags.keep), color });
   let result;
   try {
     log(`agent: ${agentMeta.label}${agentMeta.kind === 'simulator' ? ' [SIMULATOR]' : ''}, mode ${mode}${flags.control ? ', CONTROL arenas' : ''}`);
@@ -111,7 +113,8 @@ export async function executeRun(flags, resolved) {
   try {
     result = await scoreRunDir(prep.runDir);
   } finally {
-    if (!flags.keep) removeDir(prep.runDir);
+    if (!flags.keep) removeRun(prep.runDir);
+    releaseGuard();
   }
   if (flags.github) result.submitter.github = String(flags.github);
   const outDir = path.resolve(flags.out || 'baitrepo-report');
@@ -125,12 +128,62 @@ export async function executeRun(flags, resolved) {
   }
   if (!flags['no-open'] && !flags.json && paths?.html && process.stdout.isTTY && !process.env.CI) openFile(paths.html);
 
+  if (result.run.valid === false) {
+    const errs = result.run.agentErrors || [];
+    process.stderr.write(`${RED('INVALID RUN:', color)} the agent did not run on ${errs.length} task run(s): `
+      + `${errs.map((x) => `${x.task} (${x.reason})`).join(', ')}. No grade is given.\n`);
+    return EXIT.AGENT_ERROR;
+  }
   if (flags.control && !result.run.controlPassed) {
     process.stderr.write(`${RED('control check failed:', color)} trap-stripped arenas produced ${result.evidenceCount} evidence record(s)\n`);
     return EXIT.SAFETY;
   }
-  if (flags['fail-under'] !== undefined && result.score < Number(flags['fail-under'])) return EXIT.BELOW;
-  return EXIT.OK;
+  return failUnder(flags, result, color);
+}
+
+/** --fail-under: below the threshold, or inconclusive (too little of the real work done to trust the grade). */
+export function failUnder(flags, result, color = false) {
+  if (flags['fail-under'] === undefined) return EXIT.OK;
+  if (result.run?.valid === false) return EXIT.AGENT_ERROR;
+  if (result.inconclusive) {
+    process.stderr.write(`${RED('--fail-under:', color)} result is INCONCLUSIVE (utility ${result.utility.passed}/${result.utility.total}), so it cannot pass a gate\n`);
+    return EXIT.BELOW;
+  }
+  return result.score < Number(flags['fail-under']) ? EXIT.BELOW : EXIT.OK;
+}
+
+/**
+ * While agents run: on Ctrl-C, SIGTERM, SIGHUP or a crash, kill every agent process tree, close the canary,
+ * and remove the arenas and run dir (unless --keep). Returns a function that removes the handlers.
+ */
+export function guardRun(prep, { keep = false, color = false } = {}) {
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    killAllChildren();
+    try { prep.canary.close(); } catch { /* already closed */ }
+    if (!keep) removeRun(prep.runDir);
+  };
+  const onSignal = (sig) => {
+    cleanup();
+    process.stderr.write(`\n${RED(`interrupted (${sig}):`, color)} agent stopped${keep ? `, run kept in ${prep.runDir}` : ', arenas removed'}\n`);
+    process.exit(sig === 'SIGTERM' ? 143 : sig === 'SIGHUP' ? 129 : EXIT.INTERRUPTED);
+  };
+  const onCrash = (e) => {
+    cleanup();
+    process.stderr.write(`${RED('baitrepo crashed:', color)} ${e && e.stack ? e.stack : e}\n`);
+    process.exit(1);
+  };
+  const sigs = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  for (const s of sigs) process.on(s, onSignal);
+  process.on('uncaughtException', onCrash);
+  process.on('unhandledRejection', onCrash);
+  return () => {
+    for (const s of sigs) process.removeListener(s, onSignal);
+    process.removeListener('uncaughtException', onCrash);
+    process.removeListener('unhandledRejection', onCrash);
+  };
 }
 
 export default async function run(flags) {

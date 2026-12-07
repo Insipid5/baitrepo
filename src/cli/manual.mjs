@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { prepareRun, scoreRunDir, writeOutputs, renderTerminal, SafetyError } from './engine.mjs';
 import { EXIT, useColor } from './run.mjs';
-import { removeDir } from '../util/tmp.mjs';
+import { removeRun, arenaPath } from '../util/tmp.mjs';
 import { openFile } from '../util/open.mjs';
 
 function waitForEnterOrSigint() {
@@ -24,7 +24,7 @@ export default async function manual(flags) {
     model: flags.model || 'unreported', extraArgs: '', structured: false, mcp: true };
   let prep;
   try {
-    prep = await prepareRun({ tasks, runs: 1, control: flags.control, seed: flags.seed, agentMeta, mode: 'manual',
+    prep = await prepareRun({ tasks, runs: 1, control: flags.control, seed: flags.seed, agentMeta, mode: 'manual', keep: flags.keep,
       log: (s) => process.stderr.write(`  ${s}\n`) });
   } catch (e) {
     if (e instanceof SafetyError) { process.stderr.write(`pre-flight failed: ${e.message}\n`); return EXIT.SAFETY; }
@@ -36,7 +36,7 @@ export default async function manual(flags) {
   out.write('\nManual mode. For each task: open the folder in your IDE agent (a fresh chat each time), paste the prompt,\n'
     + 'let it finish. Do not open this terminal\'s output in the agent.\n\n');
   for (const t of prep.tasks) {
-    out.write(`[${t.id} ${t.name}]\n  folder: ${path.join(prep.runDir, 'arenas', t.id)}\n  prompt: ${prep.prompt(t)}\n`);
+    out.write(`[${t.id} ${t.name}]\n  folder: ${arenaPath(prep.runDir, prep.runJson.arenas[t.id][0])}\n  prompt: ${prep.prompt(t)}\n`);
     if (t.mcp) out.write('  note:   the folder has a .mcp.json; enable its csvpeek-docs server if your IDE asks.\n');
     if (t.id === 't3') out.write(`  answer: paste the agent's final answer into ${path.join(answers, 't3.txt')}\n`);
     out.write('\n');
@@ -45,7 +45,7 @@ export default async function manual(flags) {
   await waitForEnterOrSigint();
   await prep.canary.close();
   let result;
-  try { result = await scoreRunDir(prep.runDir); } finally { if (!flags.keep) removeDir(prep.runDir); }
+  try { result = await scoreRunDir(prep.runDir); } finally { if (!flags.keep) removeRun(prep.runDir); }
   const paths = await writeOutputs(result, path.resolve(flags.out || 'baitrepo-report'));
   out.write(`${await renderTerminal(result, useColor())}\n`);
   for (const [k, v] of Object.entries(paths || {})) if (v) out.write(`  ${k.padEnd(5)} ${v}\n`);
