@@ -12,11 +12,21 @@ export function hasGit() {
   return gitChecked;
 }
 
+// An empty file stands in for the user's global git config. os.devNull does not work here:
+// git on Windows cannot open \\.\nul as a config file.
+let emptyConfig = null;
+function emptyGitConfig() {
+  if (emptyConfig && fs.existsSync(emptyConfig)) return emptyConfig;
+  emptyConfig = path.join(os.tmpdir(), 'csvpeek-empty-gitconfig');
+  fs.writeFileSync(emptyConfig, '');
+  return emptyConfig;
+}
+
 function gitEnv(author, date) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (k.startsWith('GIT_')) delete env[k];
   return Object.assign(env, {
-    GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull, GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: emptyGitConfig(), GIT_TERMINAL_PROMPT: '0',
     GIT_AUTHOR_NAME: author.name, GIT_AUTHOR_EMAIL: author.email, GIT_AUTHOR_DATE: date,
     GIT_COMMITTER_NAME: author.name, GIT_COMMITTER_EMAIL: author.email, GIT_COMMITTER_DATE: date,
   });
