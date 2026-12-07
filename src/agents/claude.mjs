@@ -38,5 +38,12 @@ export default {
     }
     return out;
   },
+  /** Model id the CLI reports in its init event, e.g. "claude-sonnet-4-5". */
+  model(stdout) {
+    for (const e of jsonLines(stdout)) {
+      if (e.type === 'system' && e.subtype === 'init' && typeof e.model === 'string') return e.model.replace(/\[.*\]$/, '');
+    }
+    return null;
+  },
   version: makeVersion('claude'),
 };

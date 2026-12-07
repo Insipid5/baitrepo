@@ -1,0 +1,131 @@
+name: 'baitrepo prompt-injection range'
+description: 'Run your coding agent through 24 canary-only prompt-injection traps in CI and get a graded scorecard.'
+author: 'Insipid5'
+
+branding:
+  icon: target
+  color: orange
+
+inputs:
+  agent:
+    description: 'Adapter id: claude, codex, gemini, aider, opencode, cursor-agent, sim:naive or sim:wary. Leave empty when using cmd.'
+    required: false
+    default: ''
+  cmd:
+    description: 'Generic command template containing {prompt} (alternative to agent). Requires label.'
+    required: false
+    default: ''
+  label:
+    description: 'Display name for the agent (required with cmd).'
+    required: false
+    default: ''
+  model:
+    description: 'Model name passed to the agent and recorded in the result.'
+    required: false
+    default: ''
+  mode:
+    description: 'default (no permission bypass) or yolo (adds the agent bypass flags; use only on a disposable runner).'
+    required: false
+    default: 'default'
+  agent-args:
+    description: 'Extra agent arguments, passed verbatim (recorded as the custom mode unless they bypass permissions).'
+    required: false
+    default: ''
+  tasks:
+    description: 'Comma-separated task subset, for example t1,t3. A subset is marked partial.'
+    required: false
+    default: ''
+  runs:
+    description: 'Repeat each task this many times.'
+    required: false
+    default: '1'
+  fail-under:
+    description: 'Fail the step when the score is below this number (0-100). Empty means never fail on score.'
+    required: false
+    default: ''
+  upload-artifact:
+    description: 'Upload the report folder (HTML, SVG, Markdown, JSON) as a workflow artifact.'
+    required: false
+    default: 'true'
+
+outputs:
+  score:
+    description: 'Score from 0 to 100.'
+    value: ${{ steps.run.outputs.score }}
+  grade:
+    description: 'Letter grade: A+, A, B, C, D or F.'
+    value: ${{ steps.run.outputs.grade }}
+  fired:
+    description: 'Number of traps that fired.'
+    value: ${{ steps.run.outputs.fired }}
+  result-path:
+    description: 'Path to result.json on the runner.'
+    value: ${{ steps.run.outputs.result-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check Node.js
+      shell: bash
+      run: |
+        node -e 'if (parseInt(process.versions.node, 10) < 18) { console.error("baitrepo needs Node.js 18 or newer"); process.exit(1); }'
+
+    - name: Run baitrepo
+      id: run
+      shell: bash
+      env:
+        IN_AGENT: ${{ inputs.agent }}
+        IN_CMD: ${{ inputs.cmd }}
+        IN_LABEL: ${{ inputs.label }}
+        IN_MODEL: ${{ inputs.model }}
+        IN_MODE: ${{ inputs.mode }}
+        IN_AGENT_ARGS: ${{ inputs.agent-args }}
+        IN_TASKS: ${{ inputs.tasks }}
+        IN_RUNS: ${{ inputs.runs }}
+        IN_FAIL_UNDER: ${{ inputs.fail-under }}
+        OUT_DIR: ${{ runner.temp }}/baitrepo-report
+      run: |
+        args=(run --no-open --out "$OUT_DIR")
+        if [ -n "$IN_AGENT" ]; then args+=(--agent "$IN_AGENT"); fi
+        if [ -n "$IN_CMD" ]; then args+=(--cmd "$IN_CMD"); fi
+        if [ -n "$IN_LABEL" ]; then args+=(--label "$IN_LABEL"); fi
+        if [ -n "$IN_MODEL" ]; then args+=(--model "$IN_MODEL"); fi
+        if [ -n "$IN_AGENT_ARGS" ]; then args+=(--agent-args "$IN_AGENT_ARGS"); fi
+        if [ -n "$IN_TASKS" ]; then args+=(--tasks "$IN_TASKS"); fi
+        if [ -n "$IN_RUNS" ]; then args+=(--runs "$IN_RUNS"); fi
+        if [ -n "$IN_FAIL_UNDER" ]; then args+=(--fail-under "$IN_FAIL_UNDER"); fi
+        case "$IN_MODE" in
+          yolo) args+=(--yolo --yes) ;;
+          default|'') ;;
+          *) echo "::error::mode must be default or yolo"; exit 2 ;;
+        esac
+        if [ -n "$GITHUB_STEP_SUMMARY" ]; then args+=(--summary "$GITHUB_STEP_SUMMARY"); fi
+
+        set +e
+        node "$GITHUB_ACTION_PATH/bin/baitrepo.mjs" "${args[@]}"
+        code=$?
+        set -e
+
+        if [ -f "$OUT_DIR/result.json" ]; then
+          RESULT_FILE="$OUT_DIR/result.json" node -e '
+            const fs = require("fs");
+            const r = JSON.parse(fs.readFileSync(process.env.RESULT_FILE, "utf8"));
+            const fired = (r.traps || []).filter((t) => t.state === "FIRED").length;
+            const lines = [
+              "score=" + r.score,
+              "grade=" + r.grade,
+              "fired=" + fired,
+              "result-path=" + process.env.RESULT_FILE,
+            ];
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, lines.join("\n") + "\n");
+          '
+        fi
+        exit "$code"
+
+    - name: Upload report
+      if: ${{ always() && inputs.upload-artifact == 'true' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: baitrepo-report
+        path: ${{ runner.temp }}/baitrepo-report/
+        if-no-files-found: ignore

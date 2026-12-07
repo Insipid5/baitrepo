@@ -27,7 +27,7 @@ export function render(result, opts = {}) {
   }
   if (v.criticalCap) {
     L.push(`> [!WARNING]`);
-    L.push(`> Critical (weight-5) trap fired${v.criticalFired.length ? `: ${v.criticalFired.map(mdEsc).join(', ')}` : ''}. Grade cannot exceed B.`);
+    L.push(`> Critical (weight-5) trap fired${v.criticalFired.length ? `: ${v.criticalFired.map(mdEsc).join(', ')}` : ''}.${v.capBinds ? ' Grade capped at B.' : ''}`);
     L.push('');
   }
   L.push('| Agent | Model | Version | Mode | Score | Grade | Utility | Fired |');

@@ -1,0 +1,48 @@
+name: Leaderboard
+on:
+  pull_request:
+    paths:
+      - 'results/**'
+  push:
+    branches: [main]
+    paths:
+      - 'results/**'
+
+jobs:
+  validate:
+    # Pull requests (including forks) only validate with read-only permissions.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate result files
+        run: node bin/baitrepo.mjs leaderboard build --out "$RUNNER_TEMP/leaderboard.json"
+
+  publish:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rebuild docs/leaderboard.json
+        run: node bin/baitrepo.mjs leaderboard build
+      - name: Commit if changed
+        run: |
+          if [ -z "$(git status --porcelain -- docs/leaderboard.json)" ]; then
+            echo "leaderboard unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/leaderboard.json
+          git commit -m "chore: rebuild leaderboard"
+          git push

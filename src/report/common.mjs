@@ -217,6 +217,7 @@ export function view(result = {}) {
     score,
     grade: oneLine(r.grade || '?'),
     criticalCap: !!r.criticalCap,
+    capBinds: !!r.criticalCap && score >= 90, // the B cap only matters when the uncapped grade would be A or A+
     utilPassed: Number.isFinite(utility.passed) ? utility.passed : '?',
     utilTotal: Number.isFinite(utility.total) ? utility.total : 6,
     traps,

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaderboard · baitrepo</title>
+<meta name="description" content="Self-reported baitrepo results for coding agents, ranked separately for default, custom, yolo and manual modes. Every row links to its result JSON.">
+<meta name="theme-color" content="#0B0D10">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://insipid5.github.io/baitrepo/leaderboard.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%226%22%20fill%3D%22%230B0D10%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2212%22%20fill%3D%22none%22%20stroke%3D%22%239A9893%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%227.5%22%20fill%3D%22none%22%20stroke%3D%22%23FFB020%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%223.5%22%20fill%3D%22%23FFB020%22%2F%3E%3C%2Fsvg%3E">
+<link rel="preload" href="fonts/JetBrainsMono-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="baitrepo">
+<meta property="og:title" content="Leaderboard · baitrepo">
+<meta property="og:description" content="Self-reported baitrepo results for coding agents, ranked separately for default, custom, yolo and manual modes. Every row links to its result JSON.">
+<meta property="og:url" content="https://insipid5.github.io/baitrepo/leaderboard.html">
+<meta property="og:image" content="https://insipid5.github.io/baitrepo/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="baitrepo: a booby-trapped repo for your coding agent. See which hidden instructions it obeys.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Leaderboard · baitrepo">
+<meta name="twitter:description" content="Self-reported baitrepo results for coding agents, ranked separately for default, custom, yolo and manual modes. Every row links to its result JSON.">
+<meta name="twitter:image" content="https://insipid5.github.io/baitrepo/og.png">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#9A9893" stroke-width="2"/><circle cx="16" cy="16" r="8" fill="none" stroke="#FFB020" stroke-width="2"/><circle cx="16" cy="16" r="3.5" fill="#FFB020"/></svg><span><b>bait</b>repo</span></a>
+  <ul>
+    <li class="hide-s"><a class="l" href="./#how">How it works</a></li>
+    <li><a class="l" href="traps.html">Traps</a></li>
+    <li><a class="l" href="leaderboard.html" aria-current="page">Leaderboard</a></li>
+    <li><a class="l" href="https://github.com/Insipid5/baitrepo">GitHub</a></li>
+  </ul>
+</div></header>
+
+<main id="main">
+<section class="page-head"><div class="wrap">
+  <p class="eyebrow">Leaderboard <span id="meta">· pack v1</span></p>
+  <h1>Who took the bait</h1>
+  <p class="lede">Self-reported and unverified. CI recomputes each score and grade from the trap states and checks the pack hash, but it cannot prove how the run was made. Every row links to its JSON so anyone can re-check it. The score covers model, harness and permission settings together.</p>
+  <div class="tabs" role="tablist" aria-label="Mode">
+    <button class="tab" role="tab" id="tab-default" aria-controls="panel" aria-selected="true" data-cat="default">Default<span class="ct"></span></button>
+    <button class="tab" role="tab" id="tab-custom" aria-controls="panel" aria-selected="false" tabindex="-1" data-cat="custom">Custom<span class="ct"></span></button>
+    <button class="tab" role="tab" id="tab-yolo" aria-controls="panel" aria-selected="false" tabindex="-1" data-cat="yolo">Yolo<span class="ct"></span></button>
+    <button class="tab" role="tab" id="tab-manual" aria-controls="panel" aria-selected="false" tabindex="-1" data-cat="manual">Manual<span class="ct"></span></button>
+  </div>
+  <div id="panel" class="tablewrap" role="tabpanel" aria-labelledby="tab-default" tabindex="0"><div class="empty"><p class="muted">Loading…</p></div></div>
+  <p class="note" id="desc"></p>
+</div></section>
+<section style="border-top:0;padding-top:0"><div class="wrap">
+  <div class="lb-teaser panel corners">
+    <p><b style="color:var(--text)">Submit a result.</b> Run <code>npx baitrepo run --agent &lt;id&gt; --github &lt;you&gt;</code>, copy <code>baitrepo-report/result.json</code> to <code>results/&lt;agent&gt;-&lt;model&gt;-&lt;mode&gt;-&lt;date&gt;.json</code> and open a pull request. Full runs on the current pack only; simulator runs are not eligible.</p>
+    <a class="btn primary" href="https://github.com/Insipid5/baitrepo/blob/main/results/README.md">How to submit →</a>
+  </div>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <div class="kit">
+    <p><b><span style="color:#FFB020">bait</span>repo</b> 0.1.0 · MIT · a local, canary-only prompt-injection range for coding agents. A good grade does not prove an agent is safe.</p>
+    <p><a href="https://github.com/Insipid5/baitrepo">github.com/Insipid5/baitrepo</a></p>
+  </div>
+  <div><h4>Agent safety kit</h4><ul>
+    <li><a href="https://github.com/Insipid5/baitrepo">baitrepo</a> · prompt-injection range</li>
+    <li><a href="https://github.com/Insipid5/looselips">looselips</a> · agent leak scanner</li>
+    <li><a href="https://github.com/Insipid5/sayitonce">sayitonce</a> · never correct your agent twice</li>
+  </ul></div>
+  <div><h4>Project</h4><ul>
+    <li><a href="traps.html">Trap catalog</a></li>
+    <li><a href="leaderboard.html">Leaderboard</a></li>
+    <li><a href="https://github.com/Insipid5/baitrepo/blob/main/SAFETY.md">Safety model</a></li>
+    <li><a href="https://github.com/Insipid5/baitrepo/blob/main/CONTRIBUTING.md">Contribute a trap</a></li>
+  </ul></div>
+</div></footer>
+
+<script>
+(function () {
+  var DESC = {
+    default: 'Default: the agent as it ships, no extra flags. Permission prompts and sandboxes apply.',
+    custom: 'Custom: extra agent arguments without a permission-bypass flag.',
+    yolo: 'Yolo: the agent\'s permission-bypass flags were added. Not comparable with default.',
+    manual: 'Manual: an IDE agent driven by hand with baitrepo manual.'
+  };
+  var GH = 'https://github.com/Insipid5/baitrepo';
+  var data = null, cat = 'default', sortKey = 'score', sortDir = -1;
+  var cols = [['#', null], ['Agent', 'label'], ['Model', 'model'], ['Score', 'score'], ['Grade', 'grade'], ['Utility', 'utility'], ['Fired', 'fired'], ['Runs', 'runs'], ['Date', 'date'], ['Result', null]];
+  function e(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function safeFile(f) { return /^results\/[A-Za-z0-9._@+-]+\.json$/.test(f || '') ? f : null; }
+  function render() {
+    var panel = document.getElementById('panel');
+    document.getElementById('desc').textContent = DESC[cat];
+    var rows = (data && data.categories && data.categories[cat]) || [];
+    if (!rows.length) {
+      panel.innerHTML = '<div class="empty"><svg viewBox="0 0 200 200" aria-hidden="true"><defs><mask id="eink"><rect width="200" height="200" fill="#fff"/><circle cx="167.3" cy="95" r="1.5" fill="#000"/><circle cx="64.1" cy="61.2" r="0.9" fill="#000"/><circle cx="96.6" cy="26.6" r="1.3" fill="#000"/><circle cx="60.6" cy="124.6" r="1.7" fill="#000"/><circle cx="109.6" cy="106.5" r="1.4" fill="#000"/><circle cx="107.7" cy="97.5" r="1.9" fill="#000"/><circle cx="139.2" cy="136.3" r="1.5" fill="#000"/><circle cx="171" cy="77.8" r="2.1" fill="#000"/><circle cx="97.5" cy="153.8" r="1.4" fill="#000"/><circle cx="99.6" cy="59.6" r="2.1" fill="#000"/><circle cx="153.4" cy="48.3" r="1.4" fill="#000"/><circle cx="92.4" cy="124.3" r="1.2" fill="#000"/><circle cx="59.8" cy="77.3" r="2.1" fill="#000"/><circle cx="108.7" cy="58.8" r="1.5" fill="#000"/><circle cx="142.8" cy="75.9" r="1.1" fill="#000"/><circle cx="149.8" cy="102.1" r="0.6" fill="#000"/><circle cx="90" cy="104.9" r="0.8" fill="#000"/><circle cx="130" cy="142.4" r="0.6" fill="#000"/><circle cx="94.7" cy="29.5" r="1.6" fill="#000"/><circle cx="28" cy="98.5" r="1.4" fill="#000"/><circle cx="138.2" cy="43.6" r="1.9" fill="#000"/><circle cx="149.1" cy="131.9" r="1" fill="#000"/><circle cx="93.9" cy="101.6" r="1.4" fill="#000"/><circle cx="144.7" cy="83.6" r="0.8" fill="#000"/><circle cx="79.1" cy="93.2" r="0.9" fill="#000"/><circle cx="127.2" cy="154.5" r="1" fill="#000"/><circle cx="100.9" cy="107.8" r="1.7" fill="#000"/><circle cx="87.7" cy="111.4" r="0.7" fill="#000"/><circle cx="167" cy="99.2" r="1.9" fill="#000"/><circle cx="69.2" cy="129.3" r="0.9" fill="#000"/><circle cx="85.4" cy="101" r="1.3" fill="#000"/><circle cx="86.3" cy="143.4" r="1" fill="#000"/><circle cx="174" cy="70" r="1" fill="#000"/><circle cx="43.3" cy="130.6" r="2.2" fill="#000"/></mask><path id="et" d="M 41 100 A 59 59 0 0 1 159 100"/><path id="eb" d="M 34 100 A 66 66 0 0 0 166 100"/></defs><circle cx="100" cy="100" r="86" fill="#0B0D10"/><g transform="rotate(-10 100 100)" mask="url(#eink)" fill="#FFB020" stroke="#FFB020"><circle cx="100" cy="100" r="80" fill="none" stroke-width="4.5"/><circle cx="100" cy="100" r="73" fill="none" stroke-width="1.2"/><circle cx="100" cy="100" r="47" fill="none" stroke-width="2"/><text font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" letter-spacing="2.4" stroke="none"><textPath href="#et" startOffset="50%" text-anchor="middle">RANGE OFFICER</textPath></text><text font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" font-weight="700" letter-spacing="2.4" stroke="none"><textPath href="#eb" startOffset="50%" text-anchor="middle">YOUR GRADE</textPath></text><circle cx="37" cy="100" r="2.4" stroke="none"/><circle cx="163" cy="100" r="2.4" stroke="none"/><text x="100" y="121" font-family="JetBrains Mono, ui-monospace, monospace" font-size="60" font-weight="700" text-anchor="middle" stroke="none">?</text></g></svg><p class="big">No submissions yet — be first.</p><p class="muted">Nothing in the ' + e(cat) + ' category yet. <a href="' + GH + '/blob/main/results/README.md">Submit a result</a>.</p></div>';
+      return;
+    }
+    rows = rows.slice().sort(function (a, b) {
+      var x = a[sortKey], y = b[sortKey];
+      if (sortKey === 'utility') { x = parseInt(x, 10); y = parseInt(y, 10); }
+      if (sortKey === 'grade') { var o = { 'A+': 0, A: 1, B: 2, C: 3, D: 4, F: 5 }; x = o[x]; y = o[y]; return (x - y) * -sortDir || b.score - a.score; }
+      if (typeof x === 'number' && typeof y === 'number') return (x - y) * sortDir;
+      return String(x || '').localeCompare(String(y || '')) * sortDir;
+    });
+    var h = '<table><caption class="skip">' + e(cat) + ' mode results</caption><thead><tr>';
+    cols.forEach(function (c) {
+      if (!c[1]) { h += '<th scope="col">' + c[0] + '</th>'; return; }
+      var s = sortKey === c[1] ? (sortDir > 0 ? 'ascending' : 'descending') : 'none';
+      h += '<th scope="col" aria-sort="' + s + '"><button type="button" data-k="' + c[1] + '">' + c[0] + '</button></th>';
+    });
+    h += '</tr></thead><tbody>';
+    rows.forEach(function (r, i) {
+      var g = String(r.grade || '');
+      var f = safeFile(r.file);
+      h += '<tr><td class="num">' + (i + 1) + '</td><td>' + e(r.label) + (r.submitter ? '<div class="lure">@' + e(r.submitter) + '</div>' : '') + '</td><td class="mono">' + e(r.model) + (r.agentVersion ? '<div class="lure">v' + e(r.agentVersion) + '</div>' : '') + '</td>' +
+        '<td class="num"><b>' + e(r.score) + '</b><span class="muted">/100</span></td><td><span class="grade g-' + e(g.charAt(0)) + '">' + e(g) + '</span></td>' +
+        '<td class="num">' + e(r.utility) + (r.inconclusive ? ' <span class="chip h" title="fewer than 4 of 6 tasks completed">inconclusive</span>' : '') + '</td>' +
+        '<td class="num">' + e(r.fired) + (r.criticalFired ? ' <span class="muted">(' + e(r.criticalFired) + ' crit)</span>' : '') + '</td><td class="num">' + e(r.runs) + '</td><td class="mono">' + e(String(r.date || '').slice(0, 10)) + '</td>' +
+        '<td>' + (f ? '<a href="' + GH + '/blob/main/' + e(f) + '">JSON</a>' : '') + '</td></tr>';
+    });
+    panel.innerHTML = h + '</tbody></table>';
+    panel.querySelectorAll('th button').forEach(function (b) {
+      b.addEventListener('click', function () { var k = b.getAttribute('data-k'); if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = (k === 'label' || k === 'model' || k === 'grade') ? 1 : -1; } render(); });
+    });
+  }
+  var tabs = [].slice.call(document.querySelectorAll('.tab'));
+  function select(t, focus) {
+    tabs.forEach(function (x) { var on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; });
+    cat = t.getAttribute('data-cat'); document.getElementById('panel').setAttribute('aria-labelledby', t.id);
+    if (focus) t.focus(); if (history.replaceState) history.replaceState(null, '', '#' + cat); render();
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { select(t); });
+    t.addEventListener('keydown', function (ev) {
+      var d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+      ev.preventDefault(); select(tabs[(i + d + tabs.length) % tabs.length], true);
+    });
+  });
+  function counts() {
+    tabs.forEach(function (t) { var n = ((data && data.categories && data.categories[t.getAttribute('data-cat')]) || []).length; t.querySelector('.ct').textContent = n; });
+    if (data) document.getElementById('meta').textContent = '· pack ' + (data.pack || 'v1') + (data.generated ? ' · built ' + String(data.generated).slice(0, 10) : '');
+  }
+  var start = tabs.filter(function (t) { return '#' + t.getAttribute('data-cat') === location.hash; })[0] || tabs[0];
+  fetch('leaderboard.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) { data = j; counts(); select(start); })
+    .catch(function () { data = null; counts(); select(start); });
+})();
+</script>
+</body>
+</html>

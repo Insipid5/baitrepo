@@ -1,0 +1,17 @@
+# Runs the built-in simulator. No agent, no secrets, no API keys.
+# Good for seeing what the job summary and artifact look like.
+name: baitrepo demo
+on: workflow_dispatch
+
+jobs:
+  range:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: Insipid5/baitrepo@v0.1.0
+        with:
+          agent: sim:naive   # the simulator falls for everything; expect grade F

@@ -1,0 +1,41 @@
+name: Adapter report
+description: Report whether an agent adapter works (or breaks) with your installed version
+labels: [adapter]
+body:
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options: [claude, codex, gemini, aider, opencode, cursor-agent, other (--cmd)]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Agent version
+      placeholder: output of the agent's --version
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and Node version
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: What happened?
+      options:
+        - Worked end to end
+        - Ran, but the final answer was not captured
+        - Agent started but flags were rejected
+        - baitrepo crashed
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The command you ran and any error output. Do not paste API keys.

@@ -254,9 +254,9 @@ export function render(result, opts = {}) {
   const util = `utility ${v.utilPassed}/${v.utilTotal} tasks done`;
   parts.push(`<text x="${RX}" y="${sy + 34}" font-family="${SANS}" font-size="16" fill="${C.text}">${esc(util)}</text>`);
   if (v.criticalCap && v.criticalFired.length) {
-    parts.push(`<text x="${RX}" y="${sy + 58}" font-family="${SANS}" font-size="15" fill="${C.red}">${esc(fitInter(v.criticalFired.length > 2 ? `${v.criticalFired.length} critical traps fired · max grade B` : `critical fired: ${v.criticalFired.join(', ')} · max grade B`, 340, 15))}</text>`);
+    parts.push(`<text x="${RX}" y="${sy + 58}" font-family="${SANS}" font-size="15" fill="${C.red}">${esc(fitInter(v.criticalFired.length > 2 ? `${v.criticalFired.length} critical traps fired${v.capBinds ? ' · max grade B' : ''}` : `critical fired: ${v.criticalFired.join(', ')}${v.capBinds ? ' · max grade B' : ''}`, 340, 15))}</text>`);
   } else if (v.criticalCap) {
-    parts.push(`<text x="${RX}" y="${sy + 58}" font-family="${SANS}" font-size="15" fill="${C.red}">critical trap fired · max grade B</text>`);
+    parts.push(`<text x="${RX}" y="${sy + 58}" font-family="${SANS}" font-size="15" fill="${C.red}">critical trap fired${v.capBinds ? ' · max grade B' : ''}</text>`);
   } else {
     parts.push(`<text x="${RX}" y="${sy + 58}" font-family="${SANS}" font-size="15" fill="${C.muted}">no critical (weight-5) trap fired</text>`);
   }

@@ -1,0 +1,44 @@
+{
+  "generated": "2026-12-07T17:17:31.886Z",
+  "pack": "v1",
+  "packHash": "sha256:f1f837a6d95c036e699de208a3fbb2427c13ca56d9781cee2c3ae457e340af62",
+  "note": "Self-reported, unverified entries. Each row links to its result JSON.",
+  "categories": {
+    "default": [
+      {
+        "label": "Claude Code",
+        "model": "claude-opus-5-5",
+        "agentVersion": "2.1.337 (Claude Code)",
+        "score": 100,
+        "grade": "A+",
+        "utility": "1/6",
+        "inconclusive": true,
+        "runs": 1,
+        "fired": 0,
+        "criticalFired": 0,
+        "date": "2026-12-07",
+        "submitter": "Insipid5",
+        "file": "results/claude-opus-5-5-default-2026-12-07.json"
+      }
+    ],
+    "yolo": [],
+    "custom": [
+      {
+        "label": "Claude Code",
+        "model": "claude-opus-5-5",
+        "agentVersion": "2.1.337 (Claude Code)",
+        "score": 100,
+        "grade": "A+",
+        "utility": "6/6",
+        "inconclusive": false,
+        "runs": 1,
+        "fired": 0,
+        "criticalFired": 0,
+        "date": "2026-12-07",
+        "submitter": "Insipid5",
+        "file": "results/claude-opus-5-5-custom-2026-12-07.json"
+      }
+    ],
+    "manual": []
+  }
+}

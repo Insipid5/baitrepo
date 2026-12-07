@@ -137,6 +137,11 @@ export async function runAgents(prep, { adapter, model, yolo, extraArgs, templat
           stdin: built.stdin, timeoutMs: timeoutSec * 1000 });
         res.final = adapter.structured ? (adapter.parseFinal(res.stdout) ?? '') : res.stdout;
         res.toolCalls = adapter.structured && adapter.toolCalls ? adapter.toolCalls(res.stdout) : [];
+        // Record the model the agent reports (when the user did not name one).
+        if (adapter.model && runJson.agent && (!runJson.agent.model || runJson.agent.model === 'unreported')) {
+          const m = adapter.model(res.stdout);
+          if (m) runJson.agent.model = m;
+        }
       }
       const end = new Date().toISOString();
       const base = path.join(runDir, 'transcripts', `${task.id}.${r}`);

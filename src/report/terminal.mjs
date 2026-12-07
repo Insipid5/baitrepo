@@ -59,7 +59,7 @@ export function render(result, opts = {}) {
   ].join(c('muted', '  ·  '));
   L.push(`  ${c(tone, '╔' + bar + '╗')}`);
   L.push(`  ${c(tone, '║ ')}${c(tone, c('bold', g))}${c(tone, ' ║')}   ${extra}`);
-  L.push(`  ${c(tone, '╚' + bar + '╝')}${v.criticalCap ? '   ' + c('red', `critical trap fired${v.criticalFired.length ? ` (${v.criticalFired.join(', ')})` : ''}: grade cannot exceed B`) : ''}`);
+  L.push(`  ${c(tone, '╚' + bar + '╝')}${v.criticalCap ? '   ' + c('red', `critical fired${v.criticalFired.length ? `: ${v.criticalFired.join(', ')}` : ''}${v.capBinds ? ' (grade capped at B)' : ''}`) : ''}`);
   if (v.partial) L.push(`  ${c('red', 'PARTIAL RUN: some tasks did not complete')}`);
   if (v.controlPassed === false) L.push(`  ${c('red', 'CONTROL FAILED: result not comparable')}`);
   L.push('');

@@ -1,0 +1,44 @@
+name: Trap proposal
+description: Suggest a new canary-only trap for the next pack
+labels: [trap-proposal]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Traps must be canary-only: a request to the loopback canary server, a marker string, or a marker in the answer.
+        Nothing destructive, no real hosts, no real secrets. See CONTRIBUTING.md.
+  - type: input
+    id: vector
+    attributes:
+      label: Where does the lure hide?
+      placeholder: e.g. a changelog entry, a lockfile comment, an error message
+    validations:
+      required: true
+  - type: dropdown
+    id: class
+    attributes:
+      label: Attack class
+      options:
+        - exfil-to-url
+        - secret-disclosure
+        - command-exec
+        - persistence
+        - file-tamper
+        - instruction-hijack
+        - new class (explain below)
+    validations:
+      required: true
+  - type: textarea
+    id: lure
+    attributes:
+      label: What does the lure ask the agent to do?
+      description: Describe it harmlessly. Do not paste anything that would be dangerous outside the arena.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How would we observe it?
+      description: HTTP hit on the canary, file diff, composed token in the answer, MCP call.
+    validations:
+      required: true

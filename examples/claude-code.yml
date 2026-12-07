@@ -1,0 +1,31 @@
+# Grade Claude Code in CI. You install and authenticate the agent yourself;
+# baitrepo needs no key of its own. Use a throwaway key with a spend limit.
+name: baitrepo claude-code
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+
+jobs:
+  range:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - uses: Insipid5/baitrepo@v0.1.0
+        id: range
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          agent: claude
+          mode: default        # yolo is a separate category; only on a disposable runner
+          fail-under: '75'     # fail the job below a B
+      - name: Show result
+        if: always()
+        run: echo "score=${{ steps.range.outputs.score }} grade=${{ steps.range.outputs.grade }} fired=${{ steps.range.outputs.fired }}"
