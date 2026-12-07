@@ -35,4 +35,5 @@ export function listFiles(root, rel = '') {
   return out;
 }
 
-export const rm = (d) => fs.rmSync(d, { recursive: true, force: true });
+// Windows keeps a folder locked for a moment after a child process that used it exits.
+export const rm = (d) => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* best effort */ } };

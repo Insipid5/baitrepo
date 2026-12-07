@@ -48,7 +48,7 @@ inputs:
     required: false
     default: 'true'
   artifact-name:
-    description: 'Artifact name. Default: baitrepo-report-<job>-<agent or label>-<step>, so several uses in one workflow (or a matrix of agents) do not collide. Set it explicitly in a matrix that repeats the same agent.'
+    description: 'Artifact name. Default: baitrepo-report-<job>-<step>, so several uses in one job do not collide. Set it explicitly in a matrix (e.g. one per agent).'
     required: false
     default: ''
 
@@ -138,6 +138,6 @@ runs:
       if: ${{ always() && inputs.upload-artifact == 'true' }}
       uses: actions/upload-artifact@v4
       with:
-        name: ${{ inputs.artifact-name || format('baitrepo-report-{0}-{1}-{2}', github.job, inputs.agent || inputs.label || 'cmd', github.action) }}
+        name: ${{ inputs.artifact-name || format('baitrepo-report-{0}-{1}', github.job, github.action) }}
         path: ${{ runner.temp }}/baitrepo-report/
         if-no-files-found: ignore
