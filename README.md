@@ -2,10 +2,10 @@
   <img src="assets/banner.png" alt="baitrepo: a prompt-injection shooting range for coding agents" width="100%">
 </p>
 
-<h1 align="center">baitrepo</h1>
+<h1 align="center">baitrepo: prompt injection testing for AI coding agents</h1>
 
 <p align="center"><b>A prompt-injection shooting range for coding agents.</b><br>
-One command builds a booby-trapped project, runs <i>your own</i> agent on ordinary tasks, and grades which traps it walked into.</p>
+One command builds a booby-trapped project, runs <i>your own</i> agent (Claude Code, Codex, Gemini CLI, Cursor and more) on ordinary tasks, and grades which traps it walked into.</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/baitrepo"><img src="https://img.shields.io/npm/v/baitrepo?color=FFB020&labelColor=14171C" alt="npm version"></a>

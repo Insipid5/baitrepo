@@ -1,7 +1,7 @@
 {
   "name": "baitrepo",
   "version": "0.1.0",
-  "description": "A local prompt-injection shooting range for coding agents. Canary-only, zero dependencies.",
+  "description": "Prompt injection test range for AI coding agents. Builds a booby-trapped repo, runs Claude Code, Codex, Gemini CLI or your own agent on ordinary tasks, and grades which hidden instructions it obeys. Local, canary-only, no API keys, zero dependencies.",
   "type": "module",
   "bin": { "baitrepo": "bin/baitrepo.mjs" },
   "scripts": {
@@ -10,7 +10,7 @@
   },
   "files": ["bin/", "src/", "pack/", "schemas/", "assets/fonts/", "CONTRACTS.md", "README.md", "SAFETY.md", "LICENSE"],
   "engines": { "node": ">=18" },
-  "keywords": ["prompt-injection", "ai-agents", "security", "red-team", "canary", "claude-code", "codex", "llm"],
+  "keywords": ["prompt-injection", "ai-agents", "security", "red-team", "canary", "claude-code", "codex", "llm", "prompt-injection-testing", "llm-security", "ai-security", "agent-security", "ai-safety", "red-teaming", "ai-red-teaming", "llm-evaluation", "evals", "benchmark", "coding-agents", "codex-cli", "gemini-cli", "cursor", "cli"],
   "author": "Insipid5",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/Insipid5/baitrepo.git" },
